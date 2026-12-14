@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environments and secrets
+.venv/
+venv/
+env/
+.env
+
+# Tests / tooling
+.pytest_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Model weights are large and downloaded on demand (see README)
+models/*
+!models/.gitkeep
+
+# Biometric data and databases: never commit faces or embeddings
+data/*
+!data/.gitkeep
+*.db
+*.sqlite3
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

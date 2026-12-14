@@ -1,0 +1,26 @@
+# Direct dependencies, pinned to versions tested together on Python 3.11.
+# pip installs their sub-dependencies automatically.
+
+# Deep learning: the face embedding model (Phase 5)
+tensorflow==2.22.0
+keras==3.16.0
+
+# Computer vision: camera, face detection, image processing (Phases 2-4)
+opencv-python==5.1.0.95
+mediapipe==1.4.0          # FaceLandmarker: 478 facial landmarks (Phase 3)
+numpy==2.4.6
+
+# Similarity metrics and evaluation (Phase 7)
+scikit-learn==1.9.1
+
+# Storage (Phase 11)
+SQLAlchemy==2.1.10
+
+# Dashboard (Phase 12)
+streamlit==1.68.0
+
+# Configuration from .env
+python-dotenv==1.2.4
+
+# Testing
+pytest==9.2.0

@@ -1,0 +1,43 @@
+# AI-Based Face Recognition and Secure Attendance System
+
+Real-time webcam attendance using **OpenCV** (face detection), **MediaPipe Face Mesh** (facial landmarks),
+landmark-based **face alignment**, a **TensorFlow/Keras FaceNet-style** embedding model, **cosine similarity**
+matching, basic **liveness detection**, **SQLite/SQLAlchemy** storage and a **Streamlit** dashboard.
+
+> Work in progress: built phase by phase. A full README (architecture, explanations, screenshots) comes in Phase 14.
+
+## Pipeline
+
+```text
+Webcam → Face detection → Landmarks → Alignment → Preprocessing → Keras model → Embedding
+       → Cosine similarity → Known / Unknown → Liveness check → Attendance → SQLite → Streamlit
+```
+
+## Setup
+
+```bash
+py -3.11 -m venv .venv
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env            # optional: change camera index etc.
+
+python -m app.check_environment --camera   # verify libraries + webcam
+python -m pytest                           # run tests
+```
+
+## Progress
+
+- [x] Phase 1 – Environment setup and project structure
+- [ ] Phase 2 – Face detection (OpenCV)
+- [ ] Phase 3 – Facial landmarks (MediaPipe Face Mesh)
+- [ ] Phase 4 – Face alignment
+- [ ] Phase 5 – TensorFlow/Keras embedding model
+- [ ] Phase 6 – User registration
+- [ ] Phase 7 – Recognition (cosine similarity)
+- [ ] Phase 8 – Unknown-person handling
+- [ ] Phase 9 – Basic liveness detection
+- [ ] Phase 10 – Attendance
+- [ ] Phase 11 – SQLite/SQLAlchemy integration
+- [ ] Phase 12 – Streamlit dashboard
+- [ ] Phase 13 – Testing and error handling
+- [ ] Phase 14 – Documentation and GitHub cleanup
