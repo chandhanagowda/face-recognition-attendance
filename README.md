@@ -28,7 +28,7 @@ python -m pytest                           # run tests
 ## Progress
 
 - [x] Phase 1 – Environment setup and project structure
-- [ ] Phase 2 – Face detection (OpenCV)
+- [x] Phase 2 – Face detection (OpenCV YuNet, Haar fallback) · demo: `python -m demos.face_detection`
 - [ ] Phase 3 – Facial landmarks (MediaPipe Face Mesh)
 - [ ] Phase 4 – Face alignment
 - [ ] Phase 5 – TensorFlow/Keras embedding model

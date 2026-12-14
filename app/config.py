@@ -25,6 +25,14 @@ def _env_int(name: str, default: int) -> int:
         raise ValueError(f"Environment variable {name} must be an integer, got {value!r}") from exc
 
 
+def _env_float(name: str, default: float) -> float:
+    value = os.getenv(name)
+    try:
+        return float(value) if value not in (None, "") else default
+    except ValueError as exc:
+        raise ValueError(f"Environment variable {name} must be a number, got {value!r}") from exc
+
+
 @dataclass(frozen=True)
 class Settings:
     """Application settings. Frozen so nothing can change them at runtime by accident."""
@@ -42,6 +50,18 @@ class Settings:
     camera_index: int = _env_int("CAMERA_INDEX", 0)
     frame_width: int = _env_int("FRAME_WIDTH", 640)
     frame_height: int = _env_int("FRAME_HEIGHT", 480)
+
+    # --- Face detection (Phase 2) ---
+    # "yunet" (default, CNN-based) or "haar" (classic fallback, no download needed).
+    face_detector: str = os.getenv("FACE_DETECTOR", "yunet")
+    # YuNet gives every candidate box a confidence score from 0 to 1. Real, clearly
+    # visible faces typically score 0.9+, while false detections (patterns in the
+    # background) score lower. 0.8 keeps slightly turned or dimly lit faces while
+    # rejecting most false detections. Raise it if you see boxes on non-faces.
+    face_detection_threshold: float = _env_float("FACE_DETECTION_THRESHOLD", 0.8)
+    # Faces smaller than this (in pixels) are ignored: they are too far away to give the
+    # recognition model enough detail (it works on 160x160 images).
+    min_face_size: int = _env_int("MIN_FACE_SIZE", 40)
 
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
 
