@@ -63,6 +63,15 @@ class Settings:
     # recognition model enough detail (it works on 160x160 images).
     min_face_size: int = _env_int("MIN_FACE_SIZE", 40)
 
+    # --- Facial landmarks (Phase 3) ---
+    # MediaPipe's own confidence that the crop really contains a face before it places
+    # landmarks. 0.5 is MediaPipe's documented default; YuNet has already filtered out
+    # non-faces at 0.8, so this only needs to reject clearly bad crops.
+    landmark_min_confidence: float = _env_float("LANDMARK_MIN_CONFIDENCE", 0.5)
+    # Extra space around the YuNet box when cropping for the landmark model: the model
+    # needs to see the whole head outline (jaw, forehead) to place the points accurately.
+    landmark_crop_margin: float = _env_float("LANDMARK_CROP_MARGIN", 0.25)
+
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
 
 
