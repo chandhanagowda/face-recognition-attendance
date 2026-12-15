@@ -30,7 +30,7 @@ python -m pytest                           # run tests
 - [x] Phase 1 – Environment setup and project structure
 - [x] Phase 2 – Face detection (OpenCV YuNet, Haar fallback) · demo: `python -m demos.face_detection`
 - [x] Phase 3 – Facial landmarks (MediaPipe FaceLandmarker, 478 points) · demo: `python -m demos.face_landmarks`
-- [ ] Phase 4 – Face alignment
+- [x] Phase 4 – Face alignment (eye-based similarity transform, 160x160) · demo: `python -m demos.face_alignment`
 - [ ] Phase 5 – TensorFlow/Keras embedding model
 - [ ] Phase 6 – User registration
 - [ ] Phase 7 – Recognition (cosine similarity)

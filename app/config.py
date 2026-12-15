@@ -72,6 +72,16 @@ class Settings:
     # needs to see the whole head outline (jaw, forehead) to place the points accurately.
     landmark_crop_margin: float = _env_float("LANDMARK_CROP_MARGIN", 0.25)
 
+    # --- Face alignment (Phase 4) ---
+    # Size of the aligned face image. 160x160 is the input size of FaceNet models (Phase 5).
+    aligned_face_size: int = _env_int("ALIGNED_FACE_SIZE", 160)
+    # Where the eyes are placed in the aligned image, as fractions of its size.
+    # 0.35 puts the eyes 30% of the width apart (0.35 -> 0.65), and 0.40 puts them a bit
+    # above the middle, which leaves room for the forehead above and the chin below,
+    # so the whole face fits, similar to the crops FaceNet models are trained on.
+    aligned_eye_x: float = _env_float("ALIGNED_EYE_X", 0.35)
+    aligned_eye_y: float = _env_float("ALIGNED_EYE_Y", 0.40)
+
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
 
 
