@@ -16,14 +16,14 @@ import numpy as np
 
 from app.alignment.face_alignment import align_face
 from app.camera import open_camera, read_frame
+from app.config import settings
 from app.detection.face_detector import create_face_detector
 from app.landmarks.face_landmarks import create_landmark_detector
 from app.recognition.embedding_model import FaceEmbedder
 
 WINDOW = "Phase 5 - Face embeddings (r: set reference, c: clear, q: quit)"
-# Colour cut-off for this demo only: the best threshold measured on LFW for the default
-# model (evaluation/RESULTS.md). Phase 7 makes the real recognition threshold configurable.
-DEMO_THRESHOLD = 0.495
+# Colour cut-off: the configured recognition threshold (chosen in Phase 7, see app/config.py).
+DEMO_THRESHOLD = settings.recognition_threshold
 
 
 def main() -> None:

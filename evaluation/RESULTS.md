@@ -27,6 +27,44 @@ embeddings. 997 of the 1,000 pairs were usable (a face was found in both photos)
 - **Normalisation matters:** the same 512-d weights score 97.3% with per-image standardisation
   but 99.2% with [-1, 1] scaling, because input must be prepared the way the model was trained.
 
+## Choosing the recognition threshold (Phase 7)
+
+Run with `python -m evaluation.choose_threshold`. This uses LFW's full **10-fold protocol**:
+6,000 pairs (5,990 usable). For each fold, the most accurate threshold is chosen on the other
+9 folds and tested on the held-out fold, so the accuracy is measured on unseen pairs.
+
+**10-fold cross-validated accuracy: 99.38% ± 0.47%** (the most accurate threshold per fold was
+0.421–0.442).
+
+Error rates over all 5,990 pairs (2,993 same person, 2,997 different):
+
+| Threshold | Accuracy | False accept rate (FAR) | False reject rate (FRR) | False accepts / false rejects |
+|---|---|---|---|---|
+| 0.30 | 97.73% | 4.34% | 0.20% | 130 / 6 |
+| 0.35 | 98.76% | 2.07% | 0.40% | 62 / 12 |
+| 0.40 | 99.32% | 0.73% | 0.63% | 22 / 19 |
+| 0.45 | 99.37% | 0.27% | 1.00% | 8 / 30 |
+| **0.50 (default)** | **98.90%** | **0.07%** | **2.14%** | **2 / 64** |
+| 0.55 | 97.73% | 0.07% | 4.48% | 2 / 134 |
+| 0.60 | 95.73% | 0.07% | 8.49% | 2 / 254 |
+| 0.65 | 92.75% | 0.03% | 14.47% | 1 / 433 |
+| 0.70 | 87.58% | 0.03% | 24.82% | 1 / 743 |
+| 0.75 | 81.10% | 0.00% | 37.82% | 0 / 1132 |
+
+The highest different-person similarity was 0.740, so zero false accepts would need a threshold
+of 0.74, which turns away 35% of genuine attempts.
+
+**Why 0.50 and not the most accurate ~0.44:** for attendance and access, letting a stranger in
+(false accept) is worse than asking an employee to try again (false reject). Moving from 0.45 to
+0.50 cuts false accepts 4× (8 → 2) and only doubles false rejects (1% → 2%). Above 0.50, false
+accepts stop falling until 0.65 while false rejects keep doubling, so 0.50 is the knee of the
+trade-off.
+
+**1:N matters:** in identification, a stranger is compared with every registered user, so the
+chance of matching *someone* grows with the number of users (roughly N × FAR for small values).
+With 50 users that is about 3.5% per attempt at 0.50 versus about 13.5% at 0.45. Liveness checks
+(Phase 9) and requiring a match over several frames reduce this further.
+
 ## Limits of this measurement
 
 - LFW is mostly frontal, well-lit photos of public figures. A webcam in an office (different

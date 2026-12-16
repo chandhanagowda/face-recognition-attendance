@@ -92,11 +92,20 @@ class Settings:
     embedding_model: str = os.getenv("EMBEDDING_MODEL", "facenet512")
     embedding_normalization: str = os.getenv("EMBEDDING_NORMALIZATION", "minus_one_to_one")
 
-    # --- Recognition threshold (used from Phase 6; explained and tuned in Phase 7) ---
+    # --- Recognition threshold (Phase 7) ---
     # Two faces whose embeddings have cosine similarity >= this are the same person.
-    # 0.5 is the best threshold measured on the LFW test pairs for the default model
-    # (0.495, evaluation/RESULTS.md), rounded.
+    # Chosen on 5,990 LFW pairs (evaluation/RESULTS.md). The most ACCURATE threshold is
+    # ~0.44, but 0.50 is used because false accepts matter more than false rejects:
+    #   0.45 -> 0.27% false accepts, 1.0% false rejects
+    #   0.50 -> 0.07% false accepts, 2.1% false rejects   (4x fewer strangers let in)
+    #   0.55 -> 0.07% false accepts, 4.5% false rejects   (no gain, twice the rejects)
+    # A stranger is compared with EVERY user (1:N), so per-pair false accepts add up
+    # with the number of users. A false reject only costs another camera frame.
     recognition_threshold: float = _env_float("RECOGNITION_THRESHOLD", 0.5)
+    # If the best two users are both above the threshold and closer than this, the face
+    # is reported as Unknown instead of guessing between them. A safety design choice
+    # (not a measured value): with distinct registered people this case should be rare.
+    recognition_ambiguity_margin: float = _env_float("RECOGNITION_AMBIGUITY_MARGIN", 0.05)
 
     # --- Registration (Phase 6) ---
     # Several samples cover small changes in pose and expression; 5 takes ~3 seconds.
