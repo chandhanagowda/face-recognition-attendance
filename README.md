@@ -32,7 +32,7 @@ python -m pytest                           # run tests
 - [x] Phase 3 – Facial landmarks (MediaPipe FaceLandmarker, 478 points) · demo: `python -m demos.face_landmarks`
 - [x] Phase 4 – Face alignment (eye-based similarity transform, 160x160) · demo: `python -m demos.face_alignment`
 - [x] Phase 5 – TensorFlow/Keras FaceNet embeddings (Inception-ResNet-v1, 512-d; 99.2% on LFW, see [evaluation/RESULTS.md](evaluation/RESULTS.md)) · demo: `python -m demos.face_embedding`
-- [ ] Phase 6 – User registration
+- [x] Phase 6 – User registration (quality-checked samples, embeddings in SQLite) · `python -m demos.register_user --name ... --email ... --employee-id ...`, `python -m demos.manage_users list`
 - [ ] Phase 7 – Recognition (cosine similarity)
 - [ ] Phase 8 – Unknown-person handling
 - [ ] Phase 9 – Basic liveness detection

@@ -92,6 +92,41 @@ class Settings:
     embedding_model: str = os.getenv("EMBEDDING_MODEL", "facenet512")
     embedding_normalization: str = os.getenv("EMBEDDING_NORMALIZATION", "minus_one_to_one")
 
+    # --- Recognition threshold (used from Phase 6; explained and tuned in Phase 7) ---
+    # Two faces whose embeddings have cosine similarity >= this are the same person.
+    # 0.5 is the best threshold measured on the LFW test pairs for the default model
+    # (0.495, evaluation/RESULTS.md), rounded.
+    recognition_threshold: float = _env_float("RECOGNITION_THRESHOLD", 0.5)
+
+    # --- Registration (Phase 6) ---
+    # Several samples cover small changes in pose and expression; 5 takes ~3 seconds.
+    registration_samples: int = _env_int("REGISTRATION_SAMPLES", 5)
+    # Minimum time between accepted samples, so they are not near-identical frames.
+    registration_interval_s: float = _env_float("REGISTRATION_INTERVAL_S", 0.5)
+    # Quality gates for a registration sample. Measured on the test photo (Phase 6 notes):
+    # * sharpness (contrast-normalised Laplacian variance): sharp = 8.9; below 1.0 the
+    #   embedding drops under ~0.95 similarity to the sharp photo; at 0.3 it falls to 0.56.
+    registration_min_sharpness: float = _env_float("REGISTRATION_MIN_SHARPNESS", 1.0)
+    # * eye distance in the camera frame: alignment scales the face so the eyes are 48 px
+    #   apart; below 30 px that means enlarging the face by more than 1.6x (blurry input).
+    registration_min_eye_distance: float = _env_float("REGISTRATION_MIN_EYE_DISTANCE", 30)
+    # * mean brightness of the face (0-255): outside this range the camera is too dark
+    #   (sensor noise) or overexposed (details clipped to white).
+    registration_min_brightness: float = _env_float("REGISTRATION_MIN_BRIGHTNESS", 40)
+    registration_max_brightness: float = _env_float("REGISTRATION_MAX_BRIGHTNESS", 220)
+    # * head pose. Roll (tilt) is corrected by alignment but large tilts make landmarks
+    #   less reliable. Yaw (turning left/right) cannot be corrected: the nose position
+    #   between the eyes is 0.5 for a frontal face; 0.3-0.7 allows a modest turn.
+    registration_max_roll: float = _env_float("REGISTRATION_MAX_ROLL", 25)
+    registration_yaw_min: float = _env_float("REGISTRATION_YAW_MIN", 0.3)
+    registration_yaw_max: float = _env_float("REGISTRATION_YAW_MAX", 0.7)
+    # * consistency: every sample must match the samples collected so far at least this
+    #   well. Different photos of the same person average 0.78 on LFW (often years apart);
+    #   darkened/blurred copies of one photo stay at 0.91+; different people average 0.04.
+    #   0.6 catches a different person stepping in mid-registration while tolerating
+    #   normal changes in pose and expression.
+    registration_consistency: float = _env_float("REGISTRATION_CONSISTENCY", 0.6)
+
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
 
 
