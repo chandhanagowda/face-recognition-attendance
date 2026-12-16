@@ -82,6 +82,16 @@ class Settings:
     aligned_eye_x: float = _env_float("ALIGNED_EYE_X", 0.35)
     aligned_eye_y: float = _env_float("ALIGNED_EYE_Y", 0.40)
 
+    # --- Face embeddings (Phase 5) ---
+    # Which pretrained FaceNet weights to use ("facenet128" or "facenet512") and how to
+    # normalise pixels for it. Chosen by measurement on the 1,000 LFW test pairs through
+    # the full pipeline (evaluation/RESULTS.md): facenet512 + minus_one_to_one scored
+    # best (ROC AUC 0.9987, 99.2% accuracy). Normalisation must match how the weights
+    # were trained: the same 512-d model drops to 97.3% with "standardize".
+    # Use "standardize" if you switch to facenet128 (its best setting: 98.8%).
+    embedding_model: str = os.getenv("EMBEDDING_MODEL", "facenet512")
+    embedding_normalization: str = os.getenv("EMBEDDING_NORMALIZATION", "minus_one_to_one")
+
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
 
 

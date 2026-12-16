@@ -42,6 +42,20 @@ MODEL_FILES: dict[str, ModelFile] = {
         sha256="64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
         description="MediaPipe FaceLandmarker (478 facial landmarks)",
     ),
+    # Pretrained FaceNet (Inception-ResNet-v1) weights in Keras HDF5 format, as published
+    # by the DeepFace project. Same network, different embedding size (last layer).
+    "facenet128": ModelFile(
+        filename="facenet_weights.h5",
+        url="https://github.com/serengil/deepface_models/releases/download/v1.0/facenet_weights.h5",
+        sha256="90659cc97bfda5999120f95d8e122f4d262cca11715a21e59ba024bcce816d5c",
+        description="FaceNet Inception-ResNet-v1 weights, 128-d embeddings (~92 MB)",
+    ),
+    "facenet512": ModelFile(
+        filename="facenet512_weights.h5",
+        url="https://github.com/serengil/deepface_models/releases/download/v1.0/facenet512_weights.h5",
+        sha256="3f76b5117a9ca574d536af8199e6720089eb4ad3dc7e93534496d88265de864f",
+        description="FaceNet Inception-ResNet-v1 weights, 512-d embeddings (~95 MB)",
+    ),
 }
 
 
