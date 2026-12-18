@@ -1,0 +1,13 @@
+# Streamlit settings for this project.
+
+[server]
+# Only this computer can open the dashboard. It has no login and can register and
+# delete users, so it must not be reachable from the network by default.
+# To expose it, put it behind authentication first (see README, Limitations).
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"

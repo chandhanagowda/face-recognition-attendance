@@ -28,3 +28,6 @@ data/*
 *.log
 .DS_Store
 Thumbs.db
+
+# Streamlit secrets (if ever added)
+.streamlit/secrets.toml

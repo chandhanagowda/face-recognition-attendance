@@ -26,7 +26,10 @@ except AppError as exc:
 
 with st.sidebar:
     st.header("Face Attendance")
-    page = st.radio("Section", list(PAGES), label_visibility="collapsed")
+    names = list(PAGES)
+    wanted = st.query_params.get("page")        # e.g. ?page=Attendance opens that section
+    page = st.radio("Section", names, index=names.index(wanted) if wanted in names else 0,
+                    label_visibility="collapsed")
     st.caption("Basic liveness check, not production-grade anti-spoofing.")
 
 try:

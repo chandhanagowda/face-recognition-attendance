@@ -167,3 +167,26 @@ def test_decision_rows():
                         access="Denied", attendance=None)
     assert decision_rows([d]) == [{"Face": 1, "Name": "Unknown Person", "Similarity": 0.41, "Status": "Unknown",
                                    "Liveness": "Off", "Access": "Denied", "Attendance": ""}]
+
+
+def test_section_can_be_opened_by_url(db):
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.query_params["page"] = "Attendance"
+    at.run()
+    assert not at.exception and at.title[0].value == "Attendance"
+
+
+def test_unknown_page_in_url_opens_dashboard(db):
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.query_params["page"] = "Nope"
+    at.run()
+    assert at.title[0].value == "Dashboard"
+
+
+def test_dashboard_recent_recognitions_are_today_only(filled):
+    with filled.session() as s:
+        repository.add_recognition_log(s, user_id=None, timestamp=datetime.now(timezone.utc) - timedelta(days=2),
+                                       similarity=0.11, result="unknown")
+    at = open_page("Dashboard")
+    recent = at.dataframe[1].value
+    assert len(recent) == 3 and 0.11 not in list(recent["Similarity"])

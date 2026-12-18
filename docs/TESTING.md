@@ -1,7 +1,7 @@
 # Testing
 
 ```bash
-pytest              # all 297 tests, about 2-3 minutes on a laptop CPU
+pytest              # all 302 tests, about 1-3 minutes on a laptop CPU
 pytest tests/test_attendance.py -v    # one area
 ```
 
@@ -13,7 +13,7 @@ Model files are downloaded on the first run (checksums verified).
 
 | Area (from the project requirements) | Tests | File |
 |---|---|---|
-| Face detection | 29 | `test_face_detection.py` |
+| Face detection | 31 | `test_face_detection.py` |
 | Landmark detection | 21 | `test_face_landmarks.py` |
 | Face alignment | 26 | `test_face_alignment.py` |
 | Embedding generation | 20 | `test_embedding_model.py` |
@@ -23,7 +23,7 @@ Model files are downloaded on the first run (checksums verified).
 | Attendance duplicate prevention | 22 | `test_attendance.py` |
 | Database operations | 18 + 17 | `test_database.py`, `test_database_integration.py` |
 | Registration | 19 | `test_registration.py` |
-| Dashboard (all five sections, headless) | 16 | `test_dashboard.py` |
+| Dashboard (all five sections, headless) | 19 | `test_dashboard.py` |
 | Error handling | 23 | `test_error_handling.py` |
 | Environment and model files | 14 + 6 | `test_environment.py`, `test_model_files.py` |
 

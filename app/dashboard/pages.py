@@ -37,7 +37,9 @@ REGISTRATION_TIMEOUT_S = 60
 def _table(rows: list[dict], empty_message: str, slot=st) -> None:
     """A table, or a message when there is nothing to show."""
     if rows:
-        slot.dataframe(rows, hide_index=True)
+        # Similarity always with 2 decimals ("1.00", not "1")
+        slot.dataframe(rows, hide_index=True,
+                       column_config={"Similarity": st.column_config.NumberColumn(format="%.2f")})
     else:
         slot.info(empty_message)
 
@@ -84,9 +86,9 @@ def dashboard_page() -> None:
             st.caption("Not yet marked: " + ", ".join(stats.absent))
     with right:
         st.subheader("Recent recognitions")
-        recent = recognition_log_rows(db, limit=10)
+        recent = recognition_log_rows(db, start=stats.day, end=stats.day, limit=10)   # today only
         _table([{k: r[k] for k in ("Time", "Result", "Name", "Similarity")} for r in recent],
-               "No recognitions logged yet.")
+               "No recognitions logged today.")
 
 
 # ---- Registration -----------------------------------------------------------------------------------
