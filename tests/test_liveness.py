@@ -237,9 +237,18 @@ def test_recognised_photo_is_not_granted(db, open_face):
 def test_live_person_is_granted(db, open_face):
     svc = service(db)
     d = run(svc, [open_face] * 10 + [closed_eyes(open_face)] * 3 + [open_face] * 3)
-    assert d.granted and d.access == "Granted" and d.lines == ["Asha", "Similarity: 1.00", "Access: Granted"]
+    assert d.granted and d.access == "Granted"
+    assert d.lines[:3] == ["Asha", "Similarity: 1.00", "Access: Granted"]
+    assert d.lines[3].startswith("Attendance Marked")          # live -> attendance (Phase 10)
     with db.session() as s:
         assert [(l.result, l.user_id) for l in repository.list_recognition_logs(s)] == [("known", 1)]
+        assert len(repository.list_attendance(s)) == 1
+
+
+def test_recognised_photo_gets_no_attendance(db, open_face):
+    run(service(db), [open_face] * FPS * 7)    # recognised, never live
+    with db.session() as s:
+        assert repository.list_attendance(s) == []
 
 
 def test_nothing_logged_while_still_checking(db, open_face):

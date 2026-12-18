@@ -1,9 +1,10 @@
-"""Live recognition demo (Phases 7-9): who is in front of the camera, and are they live?
+"""Live recognition demo (Phases 7-10): who is in front of the camera, are they live, mark attendance.
 
 Run:  python -m demos.recognize [--no-log] [--no-liveness]
 Keys: q or Esc = quit, r = reload users (after registering someone new)
 
 Known + live:       name / Similarity / Access: Granted                       (green)
+                    + "Attendance Marked 09:42 AM" (or "Already marked at ...")
 Known, not yet live: name / Similarity / Please blink or turn your head        (orange)
 Known, no liveness in 5 s: ... / Access: Denied, logged as liveness_failed      (red)
 Unknown people:     Unknown Person / Similarity / Access: Denied               (red)
@@ -32,7 +33,7 @@ WINDOW = "Recognition (q: quit, r: reload users)"
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--no-log", action="store_true", help="do not write recognition logs")
+    parser.add_argument("--no-log", action="store_true", help="do not write recognition logs or attendance")
     parser.add_argument("--no-liveness", action="store_true", help="grant access on recognition alone")
     args = parser.parse_args()
     config = replace(settings, liveness_enabled=False) if args.no_liveness else settings

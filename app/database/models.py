@@ -10,6 +10,11 @@ How embeddings are stored (serialisation):
     Why not JSON text? About 3x larger, slower to parse, and rounding can change values.
     Why not pickle? Unpickling data can execute code: unsafe for anything stored.
 
+Times: every timestamp is stored in UTC and read back timezone-aware (UTCDateTime).
+SQLite has no timezone type: plain DateTime silently drops the offset, so 09:42 IST
+would be stored as "09:42" and later read as 09:42 UTC (5.5 hours wrong). Pages show
+local time; storage stays UTC.
+
 Privacy: no face images are stored, only embeddings (numbers that cannot easily be
 turned back into a photo). Deleting a user deletes their samples (ON DELETE CASCADE).
 """
@@ -20,6 +25,7 @@ from datetime import datetime, timezone
 import numpy as np
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, LargeBinary, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.types import TypeDecorator
 
 EMBEDDING_DTYPE = np.dtype("<f4")  # little-endian float32
 
@@ -43,6 +49,24 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class UTCDateTime(TypeDecorator):
+    """Store datetimes as UTC; always return them timezone-aware (UTC).
+    Naive datetimes are rejected: their timezone is unknown, so storing them would be a guess."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("Timestamps must be timezone-aware (e.g. datetime.now(timezone.utc))")
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+    def process_result_value(self, value, dialect):
+        return None if value is None else value.replace(tzinfo=timezone.utc)
+
+
 class Base(DeclarativeBase):
     pass
 
@@ -60,7 +84,7 @@ class User(Base):
     embedding: Mapped[bytes] = mapped_column(LargeBinary)
     embedding_model: Mapped[str] = mapped_column(String(50))
     embedding_dim: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
 
     samples: Mapped[list[FaceSample]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
@@ -84,7 +108,7 @@ class FaceSample(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     embedding: Mapped[bytes] = mapped_column(LargeBinary)
     sharpness: Mapped[float] = mapped_column(Float)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
 
     user: Mapped[User] = relationship(back_populates="samples")
 
@@ -106,10 +130,36 @@ class RecognitionLog(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # NULL for unknown people; SET NULL keeps the log if the user is later deleted
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
-    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)  # when the face was seen
+    timestamp: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)  # when the face was seen
     similarity_score: Mapped[float] = mapped_column(Float)
     result: Mapped[str] = mapped_column(String(20))   # "known", "unknown" or "liveness_failed"
     reason: Mapped[str] = mapped_column(String(100), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)  # when the row was written
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)  # when the row was written
 
     user: Mapped[User | None] = relationship()
+
+
+class Attendance(Base):
+    """One attendance record: a known AND live person was seen (Phase 10).
+
+    Date and time are both in `timestamp` (UTC; shown in local time), so they can never
+    disagree. `name` is a copy taken at marking time: attendance is a history record,
+    so it must still say who attended if the user is renamed or deleted later
+    (deleting a user sets user_id to NULL but keeps the record).
+    Like the recognition log, no image and no embedding are stored.
+    """
+
+    __tablename__ = "attendance"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+    name: Mapped[str] = mapped_column(String(100))
+    timestamp: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    similarity_score: Mapped[float] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(20), default="present")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+    user: Mapped[User | None] = relationship()
+
+    def __repr__(self) -> str:
+        return f"Attendance(id={self.id}, name={self.name!r}, timestamp={self.timestamp:%Y-%m-%d %H:%M})"

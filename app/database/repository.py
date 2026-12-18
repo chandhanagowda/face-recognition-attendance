@@ -1,13 +1,14 @@
-"""User database operations (kept out of the services so SQL lives in one place)."""
+"""Database operations (kept out of the services so SQL lives in one place)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
 import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.database.models import FaceSample, RecognitionLog, User, encode_embedding
+from app.database.models import Attendance, FaceSample, RecognitionLog, User, encode_embedding
 
 
 @dataclass(frozen=True)
@@ -103,4 +104,48 @@ def list_recognition_logs(session: Session, result: str | None = None, limit: in
     if result:
         query = query.where(RecognitionLog.result == result)
     query = query.order_by(RecognitionLog.timestamp.desc(), RecognitionLog.id.desc()).limit(limit)
+    return list(session.scalars(query))
+
+
+def add_attendance(session: Session, *, user_id: int, name: str, timestamp: datetime, similarity: float,
+                   status: str = "present") -> Attendance:
+    if timestamp.tzinfo is None:
+        raise ValueError("Attendance timestamp must be timezone-aware")
+    record =Attendance(user_id=user_id, name=name, timestamp=timestamp, similarity_score=float(similarity),
+                        status=status)
+    session.add(record)
+    session.flush()
+    return record
+
+
+def last_attendance(session: Session, user_id: int) -> Attendance | None:
+    """The user's most recent attendance record (used for the duplicate check)."""
+    query = (select(Attendance).where(Attendance.user_id == user_id)
+             .order_by(Attendance.timestamp.desc(), Attendance.id.desc()).limit(1))
+    return session.scalar(query)
+
+
+def list_attendance(
+    session: Session,
+    *,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    user_id: int | None = None,
+    search: str | None = None,
+    limit: int | None = 1000,
+) -> list[Attendance]:
+    """Newest first. `start` inclusive, `end` exclusive (timezone-aware); `search` matches
+    the name case-insensitively."""
+    query = select(Attendance)
+    if start is not None:
+        query = query.where(Attendance.timestamp >= start)
+    if end is not None:
+        query = query.where(Attendance.timestamp < end)
+    if user_id is not None:
+        query = query.where(Attendance.user_id == user_id)
+    if search:
+        query = query.where(func.lower(Attendance.name).contains(search.strip().lower()))
+    query = query.order_by(Attendance.timestamp.desc(), Attendance.id.desc())
+    if limit is not None:
+        query = query.limit(limit)
     return list(session.scalars(query))

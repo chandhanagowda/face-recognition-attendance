@@ -122,6 +122,13 @@ class Settings:
     # person standing in view does not create a row every frame.
     log_cooldown_s: float = _env_float("LOG_COOLDOWN_S", 60)
 
+    # --- Attendance (Phase 10) ---
+    # After a person's attendance is marked, it is not marked again for this many minutes.
+    # Checked against the DATABASE (their last record), not memory, so it still holds when
+    # they walk away and come back, or the app restarts. 60 = at most one record per hour
+    # (a door camera sees people come and go all day); 720 or more = roughly once per working day.
+    attendance_cooldown_minutes: float = _env_float("ATTENDANCE_COOLDOWN_MINUTES", 60)
+
     # --- Basic liveness (Phase 9) --- NOT production-grade anti-spoofing.
     liveness_enabled: bool = os.getenv("LIVENESS_ENABLED", "true").lower() in ("1", "true", "yes")
     # Which signal proves a live person: "blink", "movement" or "either".
