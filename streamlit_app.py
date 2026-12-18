@@ -29,9 +29,12 @@ ui.inject_css()
 with st.sidebar:
     ui.sidebar_brand()
     names = list(PAGES)
-    wanted = st.query_params.get("page")        # e.g. ?page=Attendance opens that section
-    page = st.radio("Section", names, index=names.index(wanted) if wanted in names else 0,
+    if "page" not in st.session_state:          # first run: ?page=Attendance opens that section
+        wanted = st.query_params.get("page")
+        st.session_state["page"] = wanted if wanted in names else names[0]
+    page = st.radio("Section", names, key="page",
                     format_func=lambda n: f":material/{ICONS[n]}: {n}", label_visibility="collapsed")
+    st.query_params["page"] = page              # keep the address in step, so refresh stays here
     ui.sidebar_footer()
 
 try:

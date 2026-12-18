@@ -184,6 +184,18 @@ def test_logs_counts_and_filter(filled):
     at.selectbox[0].set_value("Unknown").run()
     rows = table(at, "logs")
     assert [(r["Name"], r["Similarity"], r["Result"]) for r in rows] == [("Unknown Person", "0.31", "Unknown")]
+    assert (card(at, "Known recognitions"), card(at, "Unknown detections")) == ("0", "1")
+
+
+def test_logs_counts_are_not_capped_by_the_table(filled, monkeypatch):
+    import app.dashboard.pages as pages
+
+    monkeypatch.setattr(pages, "LOG_TABLE_LIMIT", 2)      # 3 logs, the table draws 2
+    at = open_page("Recognition Logs")
+    assert len(table(at, "logs")) == 2
+    assert (card(at, "Known recognitions"), card(at, "Unknown detections"), card(at, "Liveness failed")) == \
+        ("1", "1", "1")
+    assert any("newest 2 of 3" in c.value for c in at.caption)
 
 
 # ---- table rows -------------------------------------------------------------------------------------------
@@ -217,6 +229,15 @@ def test_section_can_be_opened_by_url(db):
     at.query_params["page"] = "Attendance"
     at.run()
     assert not at.exception and at.title[0].value == "Attendance"
+
+
+def test_address_follows_the_sidebar(db):
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.query_params["page"] = "Attendance"             # e.g. arrived through a link
+    at.run()
+    at.sidebar.radio[0].set_value("Recognition Logs").run()
+    assert at.title[0].value == "Recognition Logs"
+    assert at.query_params["page"] == "Recognition Logs"     # a refresh reopens this page
 
 
 def test_unknown_page_in_url_opens_dashboard(db):

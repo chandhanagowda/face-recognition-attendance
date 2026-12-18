@@ -28,11 +28,13 @@ from app.services.report_service import (
     attendance_rows,
     dashboard_stats,
     decision_rows,
+    recognition_counts,
     recognition_log_rows,
 )
 
 DARK_FRAME = 25          # mean brightness (0-255) below which the camera is probably covered
 REGISTRATION_TIMEOUT_S = 60
+LOG_TABLE_LIMIT = 1000   # rows drawn in the Recognition Logs table
 
 
 def _date_range(label: str, days_back: int, key: str) -> tuple[date, date]:
@@ -281,13 +283,18 @@ def logs_page() -> None:
     with c2:
         start, stop = _date_range("Dates", 7, key="log_dates")
 
-    rows = recognition_log_rows(get_database(), options[choice], start, stop, limit=1000)
-    counts = {label: sum(r["Result"] == label for r in rows) for label in RESULT_LABELS.values()}
+    db, wanted = get_database(), options[choice]
+    rows = recognition_log_rows(db, wanted, start, stop, limit=LOG_TABLE_LIMIT)
+    # counted in the database: the table is capped, the totals must not be
+    counts = {k: (n if wanted in (None, k) else 0) for k, n in recognition_counts(db, start, stop).items()}
     ui.cards([
-        {"label": "Known recognitions", "value": counts["Known"], "icon": "verified_user", "sub": "Passed liveness"},
-        {"label": "Unknown detections", "value": counts["Unknown"], "icon": "person_search", "sub": "Below threshold"},
-        {"label": "Liveness failed", "value": counts["Liveness failed"], "icon": "gpp_maybe", "sub": "Possible spoof"},
+        {"label": "Known recognitions", "value": counts["known"], "icon": "verified_user", "sub": "Passed liveness"},
+        {"label": "Unknown detections", "value": counts["unknown"], "icon": "person_search", "sub": "Below threshold"},
+        {"label": "Liveness failed", "value": counts["liveness_failed"], "icon": "gpp_maybe", "sub": "Possible spoof"},
     ])
+    total = sum(counts.values())
+    if total > len(rows):
+        st.caption(f"Showing the newest {len(rows):,} of {total:,} entries. Narrow the dates to see older ones.")
     ui.table(rows, "No logs for these filters.", "logs")
 
 

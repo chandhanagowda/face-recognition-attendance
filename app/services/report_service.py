@@ -63,6 +63,13 @@ def attendance_rows(records) -> list[dict]:
     return rows
 
 
+def recognition_counts(db: Database, start: date, end: date) -> dict[str, int]:
+    """Number of log entries per result between two local days, both inclusive (counted in
+    the database, so it is right however many rows the table shows)."""
+    with db.session() as session:
+        return repository.count_recognitions(session, local_day_range(start)[0], local_day_range(end)[1])
+
+
 def recognition_log_rows(
     db: Database,
     result: str | None = None,
