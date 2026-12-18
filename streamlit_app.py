@@ -19,18 +19,20 @@ logger = logging.getLogger("dashboard")
 
 try:
     configure_logging()                       # loads (and checks) the settings
-    from app.dashboard.pages import PAGES
+    from app.dashboard import ui
+    from app.dashboard.pages import ICONS, PAGES
 except AppError as exc:
     st.error(str(exc))
     st.stop()
 
+ui.inject_css()
 with st.sidebar:
-    st.header("Face Attendance")
+    ui.sidebar_brand()
     names = list(PAGES)
     wanted = st.query_params.get("page")        # e.g. ?page=Attendance opens that section
     page = st.radio("Section", names, index=names.index(wanted) if wanted in names else 0,
-                    label_visibility="collapsed")
-    st.caption("Basic liveness check, not production-grade anti-spoofing.")
+                    format_func=lambda n: f":material/{ICONS[n]}: {n}", label_visibility="collapsed")
+    ui.sidebar_footer()
 
 try:
     PAGES[page]()

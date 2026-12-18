@@ -8,7 +8,10 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+import re
+from html import escape, unescape
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -59,8 +62,30 @@ def open_page(name: str) -> AppTest:
     return at
 
 
-def metric(at: AppTest, label: str) -> str:
-    return next(m.value for m in at.metric if m.label == label)
+def page_html(at: AppTest) -> str:
+    """All HTML the page wrote with st.markdown (cards, tables, banners)."""
+    return "\n".join(m.value for m in at.markdown)
+
+
+def card(at: AppTest, label: str) -> str:
+    """The big number on the card with this label."""
+    match = re.search(rf"<span>{re.escape(escape(label))}</span>.*?<span class=\"fa-value\">(.*?)</span>",
+                      page_html(at), re.S)
+    assert match, f"no card {label!r}"
+    return unescape(match.group(1))
+
+
+def table(at: AppTest, name: str) -> list[dict]:
+    """Rows of the HTML table marked data-table=name ([] when it shows its empty message)."""
+    markup = page_html(at)
+    match = re.search(rf'<table class="fa-table" data-table="{name}">(.*?)</table>', markup, re.S)
+    if not match:
+        assert f'data-table="{name}"' in markup, f"no table {name!r}"
+        return []
+    text = lambda cell: unescape(re.sub(r"<[^>]+>", "", cell)).strip()  # noqa: E731
+    head = [text(h) for h in re.findall(r"<th[^>]*>(.*?)</th>", match.group(1), re.S)]
+    rows = re.findall(r"<tr>(.*?)</tr>", match.group(1).split("</thead>")[1], re.S)
+    return [dict(zip(head, (text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)))) for r in rows]
 
 
 # ---- every section opens ------------------------------------------------------------------------------
@@ -73,20 +98,23 @@ def test_every_section_opens_on_an_empty_database(db, page):
 
 def test_sidebar_lists_the_five_sections(db):
     at = open_page("Dashboard")
-    assert list(at.sidebar.radio[0].options) == ["Dashboard", "Registration", "Recognition", "Attendance",
-                                                 "Recognition Logs"]
+    labels = [label.split(": ", 1)[1] for label in at.sidebar.radio[0].options]   # ":material/icon: Name"
+    assert labels == ["Dashboard", "Registration", "Recognition", "Attendance", "Recognition Logs"]
 
 
 # ---- Dashboard ----------------------------------------------------------------------------------------
 
 def test_dashboard_numbers(filled):
     at = open_page("Dashboard")
-    assert metric(at, "Registered users") == "2"
-    assert metric(at, "Today's attendance") == "1 / 2"
-    assert metric(at, "Recognized") == "1"
-    assert metric(at, "Unknown detections") == "1"
-    assert any("liveness check" in w.value for w in at.warning)
-    assert any("Ravi" in c.value for c in at.caption)               # not yet marked today
+    assert card(at, "Registered users") == "2"
+    assert card(at, "Today's attendance") == "1 / 2"
+    assert card(at, "Recognized") == "1"
+    assert card(at, "Unknown detections") == "1"
+    html = page_html(at)
+    assert "failed the liveness check" in html and "?page=Recognition+Logs" in html
+    assert "50%" in html and "0.93 avg" in html and "Below 0.50" in html
+    assert "Not yet marked" in html and "Ravi" in html               # not yet marked today
+    assert [r["Name"] for r in table(at, "today")] == ["Asha"]
 
 
 # ---- Registration -------------------------------------------------------------------------------------
@@ -103,8 +131,8 @@ def test_registration_rejects_invalid_details_without_opening_camera(db):
 
 def test_registration_lists_users(filled):
     at = open_page("Registration")
-    names = list(at.dataframe[0].value["Name"])
-    assert names == ["Asha", "Ravi"]
+    assert [r["Name"] for r in table(at, "users")] == ["Asha", "Ravi"]
+    assert "2 enrolled" in page_html(at)
 
 
 # ---- Recognition --------------------------------------------------------------------------------------
@@ -112,35 +140,50 @@ def test_registration_lists_users(filled):
 def test_recognition_waits_for_camera_toggle(db):
     at = open_page("Recognition")
     assert at.toggle[0].label == "Run camera" and at.toggle[0].value is False
-    assert any("Turn on the camera" in i.value for i in at.info)
+    html = page_html(at)
+    assert "Turn on the camera" in html and "Webcam feed is paused" in html and "Camera standby" in html
     assert any("not production-grade" in c.value for c in at.caption)
+
+
+def test_turn_on_camera_button_switches_the_toggle(db, monkeypatch):
+    import app.dashboard.pages as pages
+    from app.camera import CameraError
+
+    def no_camera(*_):
+        raise CameraError("Could not open camera 0.")
+    monkeypatch.setattr(pages, "get_pipeline", lambda: SimpleNamespace(model_name="fake"))
+    monkeypatch.setattr(pages, "open_camera", no_camera)
+    at = open_page("Recognition")
+    next(b for b in at.button if b.label == "Turn on camera").click().run()
+    assert at.toggle[0].value is True
+    assert "Could not open camera" in at.error[0].value
 
 
 # ---- Attendance ---------------------------------------------------------------------------------------
 
 def test_attendance_today_and_history(filled):
     at = open_page("Attendance")
-    today, history = at.dataframe[0].value, at.dataframe[1].value
-    assert list(today["Name"]) == ["Asha"]
-    assert sorted(history["Name"]) == ["Asha", "Ravi"]
+    assert [r["Name"] for r in table(at, "today")] == ["Asha"]
+    assert sorted(r["Name"] for r in table(at, "history")) == ["Asha", "Ravi"]
+    assert table(at, "today")[0]["Status"] == "Present" and table(at, "today")[0]["Similarity"] == "0.93"
 
 
 def test_attendance_search(filled):
     at = open_page("Attendance")
     at.text_input[0].input("rav").run()
-    assert any("No attendance today" in i.value for i in at.info)    # Ravi was 3 days ago
-    assert list(at.dataframe[0].value["Name"]) == ["Ravi"]           # only the history table remains
+    assert table(at, "today") == [] and "No attendance today" in page_html(at)    # Ravi was 3 days ago
+    assert [r["Name"] for r in table(at, "history")] == ["Ravi"]
 
 
 # ---- Recognition Logs ---------------------------------------------------------------------------------
 
 def test_logs_counts_and_filter(filled):
     at = open_page("Recognition Logs")
-    assert (metric(at, "Known recognitions"), metric(at, "Unknown detections"), metric(at, "Liveness failed")) == \
+    assert (card(at, "Known recognitions"), card(at, "Unknown detections"), card(at, "Liveness failed")) == \
         ("1", "1", "1")
     at.selectbox[0].set_value("Unknown").run()
-    table = at.dataframe[0].value
-    assert list(table["Name"]) == ["Unknown Person"] and list(table["Similarity"]) == [0.31]
+    rows = table(at, "logs")
+    assert [(r["Name"], r["Similarity"], r["Result"]) for r in rows] == [("Unknown Person", "0.31", "Unknown")]
 
 
 # ---- table rows -------------------------------------------------------------------------------------------
@@ -188,5 +231,16 @@ def test_dashboard_recent_recognitions_are_today_only(filled):
         repository.add_recognition_log(s, user_id=None, timestamp=datetime.now(timezone.utc) - timedelta(days=2),
                                        similarity=0.11, result="unknown")
     at = open_page("Dashboard")
-    recent = at.dataframe[1].value
-    assert len(recent) == 3 and 0.11 not in list(recent["Similarity"])
+    recent = table(at, "recent")
+    assert len(recent) == 3 and "0.11" not in [r["Similarity"] for r in recent]
+
+
+def test_names_cannot_inject_html(db):
+    """Text from the database is escaped: a 'name' containing HTML is shown as text."""
+    with db.session() as s:
+        repository.create_user(s, name='<img src=x onerror="alert(1)">', email="x@example.com", employee_id="EMP9",
+                               embedding=np.array([1, 0, 0], np.float32), model_name="fake", samples=[])
+    at = open_page("Registration")
+    html = page_html(at)
+    assert "<img src=x" not in html and "&lt;img src=x" in html
+    assert table(at, "users")[0]["Name"] == '<img src=x onerror="alert(1)">'

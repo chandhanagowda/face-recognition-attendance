@@ -19,6 +19,7 @@ import streamlit as st
 from app.camera import CameraError, open_camera, read_frame
 from app.errors import AppError
 from app.config import settings
+from app.dashboard import ui
 from app.dashboard.resources import get_database, get_pipeline
 from app.database import repository
 from app.services.attendance_service import AttendanceService
@@ -32,16 +33,6 @@ from app.services.report_service import (
 
 DARK_FRAME = 25          # mean brightness (0-255) below which the camera is probably covered
 REGISTRATION_TIMEOUT_S = 60
-
-
-def _table(rows: list[dict], empty_message: str, slot=st) -> None:
-    """A table, or a message when there is nothing to show."""
-    if rows:
-        # Similarity always with 2 decimals ("1.00", not "1")
-        slot.dataframe(rows, hide_index=True,
-                       column_config={"Similarity": st.column_config.NumberColumn(format="%.2f")})
-    else:
-        slot.info(empty_message)
 
 
 def _date_range(label: str, days_back: int, key: str) -> tuple[date, date]:
@@ -60,35 +51,50 @@ def _dark_warning(frame: np.ndarray, slot) -> None:
         slot.empty()
 
 
+def _header(title: str, subtitle: str, pill: str = "", pill_colour: str = "green") -> None:
+    left, right = st.columns([4, 1])
+    with left:
+        st.title(title)
+        st.caption(subtitle)
+    if pill:
+        ui.html(f'<div class="fa-right"><span class="fa-pill fa-{pill_colour}">{ui.esc(pill)}</span></div>', right)
+
+
 # ---- Dashboard ------------------------------------------------------------------------------------
 
 def dashboard_page() -> None:
-    st.title("Dashboard")
     db = get_database()
     stats = dashboard_stats(db)
-    st.caption(f"Today, {stats.day:%A %d %B %Y}")
+    live = settings.liveness_enabled
+    _header("Dashboard", f"Today, {stats.day:%A %d %B %Y}",
+            "Liveness check active" if live else "Liveness check off", "green" if live else "grey")
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Registered users", stats.total_users)
-    c2.metric("Today's attendance", f"{stats.present} / {stats.total_users}",
-              help="People marked present today (known and live)")
-    c3.metric("Recognized", stats.known, help="Known-person recognitions logged today")
-    c4.metric("Unknown detections", stats.unknown, help="Unregistered faces logged today")
+    recent = recognition_log_rows(db, start=stats.day, end=stats.day, limit=10)   # today only
+    known = [r["Similarity"] for r in recognition_log_rows(db, "known", stats.day, stats.day, limit=None)]
+    ui.cards([
+        {"label": "Registered users", "value": stats.total_users, "icon": "group", "sub": "Active roster"},
+        {"label": "Today's attendance", "value": f"{stats.present} / {stats.total_users}", "icon": "how_to_reg",
+         "sub": f"{stats.attendance_rate:.0%}", "bar": stats.attendance_rate},
+        {"label": "Recognized", "value": stats.known, "icon": "verified_user",
+         "sub": f"{sum(known) / len(known):.2f} avg" if known else "no matches yet"},
+        {"label": "Unknown detections", "value": stats.unknown, "icon": "person_search",
+         "sub": f"Below {settings.recognition_threshold:.2f}"},
+    ])
     if stats.liveness_failed:
-        st.warning(f"{stats.liveness_failed} recognition(s) today failed the liveness check "
-                   "(possible photo attempts). See Recognition Logs.")
+        ui.banner("warn", f"{stats.liveness_failed} recognition(s) today failed the liveness check "
+                  "(possible photo attempts).", "See Recognition Logs", "Recognition Logs")
 
     left, right = st.columns(2)
     with left:
-        st.subheader("Today's attendance")
-        _table(attendance_rows(AttendanceService(db).for_day()), "Nobody marked yet today.")
-        if stats.absent:
-            st.caption("Not yet marked: " + ", ".join(stats.absent))
+        rows = attendance_rows(AttendanceService(db).for_day())
+        ui.panel_head("Today's attendance", f"{len(rows)} present")
+        ui.table([{k: r[k] for k in ("Name", "Time", "Similarity", "Status")} for r in rows],
+                 "Nobody marked yet today.", "today",
+                 foot=("Not yet marked", ", ".join(stats.absent)) if stats.absent else None)
     with right:
-        st.subheader("Recent recognitions")
-        recent = recognition_log_rows(db, start=stats.day, end=stats.day, limit=10)   # today only
-        _table([{k: r[k] for k in ("Time", "Result", "Name", "Similarity")} for r in recent],
-               "No recognitions logged today.")
+        ui.panel_head("Recent recognitions", f"{len(recent)} events")
+        ui.table([{k: r[k] for k in ("Time", "Result", "Name", "Similarity")} for r in recent],
+                 "No recognitions logged today.", "recent")
 
 
 # ---- Registration -----------------------------------------------------------------------------------
@@ -96,15 +102,24 @@ def dashboard_page() -> None:
 def registration_page() -> None:
     from app.services.registration_service import RegistrationError, RegistrationSession, validate_user_info
 
-    st.title("Registration")
-    st.caption(f"Enter the details, then look at the camera. {settings.registration_samples} good samples are "
-               "taken automatically. Only face embeddings are stored, never images.")
+    _header("Registration", f"Enter the details, then look at the camera. {settings.registration_samples} good "
+            "samples are taken automatically. Only face embeddings are stored, never images.")
 
-    with st.form("registration"):
-        name = st.text_input("Name")
-        email = st.text_input("Email")
-        employee_id = st.text_input("Employee ID")
-        submitted = st.form_submit_button("Start webcam registration", type="primary")
+    form_col, guide_col = st.columns([3, 2])
+    with form_col:
+        with st.form("registration"):
+            name = st.text_input("Name", placeholder="e.g. Priya Sharma")
+            email = st.text_input("Email", placeholder="priya.sharma@company.com")
+            employee_id = st.text_input("Employee ID", placeholder="EMP106")
+            submitted = st.form_submit_button("Start webcam registration", type="primary", icon=":material/videocam:")
+    with guide_col:
+        guides = [f"{settings.registration_samples} face samples captured automatically",
+                  "Face directly toward the camera in even light",
+                  "Embeddings stored; camera frames are discarded"]
+        items = "".join(f"<li>{ui.icon('check_circle')}<span>{ui.esc(g)}</span></li>" for g in guides)
+        ui.html(f'<div class="fa-card fa-guides"><h4>{ui.icon("verified_user")} Enrollment guidelines</h4>'
+                f'<ul>{items}</ul><div class="fa-target"><span>Sample target</span>'
+                f'<b class="mono">0 / {settings.registration_samples}</b></div></div>')
 
     if submitted:
         try:
@@ -153,15 +168,14 @@ def _capture_registration(user, RegistrationSession) -> None:
 
 
 def _users_table() -> None:
-    st.subheader("Registered users")
     db = get_database()
     with db.session() as s:
         users = [(u.id, u.name, u.email, u.employee_id, u.created_at) for u in repository.list_users(s)]
+    ui.panel_head("Registered users", f"{len(users)} enrolled")
+    ui.table([{"Name": n, "Email": e, "Employee ID": emp, "Registered": c.astimezone().strftime("%Y-%m-%d")}
+              for _, n, e, emp, c in users], "No users registered yet.", "users")
     if not users:
-        st.info("No users registered yet.")
         return
-    _table([{"Name": n, "Email": e, "Employee ID": emp, "Registered": c.astimezone().strftime("%Y-%m-%d")}
-            for _, n, e, emp, c in users], "")
     with st.expander("Delete a user"):
         st.caption("Deletes their face embeddings. Attendance history keeps the name.")
         choice = st.selectbox("User", users, format_func=lambda u: f"{u[1]} ({u[3]})", key="delete_user")
@@ -174,18 +188,34 @@ def _users_table() -> None:
 
 # ---- Recognition ------------------------------------------------------------------------------------
 
-def recognition_page() -> None:
-    st.title("Recognition")
-    liveness = "on (blink or turn your head)" if settings.liveness_enabled else "off"
-    st.caption(f"Threshold {settings.recognition_threshold:.2f} | liveness {liveness} | attendance cooldown "
-               f"{settings.attendance_cooldown_minutes:g} min. Liveness is a basic check, not production-grade "
-               "anti-spoofing.")
+def _turn_on_camera() -> None:
+    st.session_state["run_recognition"] = True
 
-    c1, c2 = st.columns(2)
-    run = c1.toggle("Run camera", key="run_recognition")
-    show_landmarks = c2.toggle("Show facial landmarks", value=True)
+
+def recognition_page() -> None:
+    _header("Recognition", "Liveness is a basic check, not production-grade anti-spoofing.")
+    liveness = "on (blink or turn your head)" if settings.liveness_enabled else "off"
+    ui.html('<div class="fa-chips">'
+            f'<span class="fa-chip">Threshold <code>{settings.recognition_threshold:.2f}</code></span>'
+            f'<span class="fa-chip">Liveness {ui.esc(liveness)}</span>'
+            f'<span class="fa-chip">Cooldown <code>{settings.attendance_cooldown_minutes:g} min</code></span></div>')
+
+    with st.container(border=True):
+        c1, c2, c3 = st.columns([1, 1.4, 1])
+        run = c1.toggle("Run camera", key="run_recognition")
+        show_landmarks = c2.toggle("Show facial landmarks", value=True)
+        ui.html(f'<div class="fa-right" style="padding-top:0"><span class="fa-pill fa-{"green" if run else "grey"}">'
+                f'{"Camera live" if run else "Camera standby"}</span></div>', c3)
+
     if not run:
-        st.info("Turn on the camera to start recognising faces.")
+        with st.container(border=True):
+            ui.banner("info", "Turn on the camera to start recognising faces.")
+            ui.html(f'<div class="fa-placeholder"><span class="fa-round">{ui.icon("videocam_off")}</span>'
+                    "<b>Webcam feed is paused</b>Enable Run camera above to begin live face detection and "
+                    "liveness verification.</div>")
+            _, mid, _ = st.columns([2, 1, 2])
+            mid.button("Turn on camera", type="primary", icon=":material/videocam:", on_click=_turn_on_camera,
+                       width="stretch")
         return
 
     from app.landmarks.face_landmarks import draw_landmarks
@@ -214,7 +244,7 @@ def recognition_page() -> None:
                 _dark_warning(frame, warn_slot)
                 rows = decision_rows(decisions)
                 if rows != shown_rows:                 # redraw the table only when it changes
-                    _table(rows, "No face in view.", table_slot)
+                    ui.table(rows, "No face in view.", "live", slot=table_slot)
                     shown_rows = rows
     except CameraError as exc:
         st.error(str(exc))
@@ -223,7 +253,7 @@ def recognition_page() -> None:
 # ---- Attendance -------------------------------------------------------------------------------------
 
 def attendance_page() -> None:
-    st.title("Attendance")
+    _header("Attendance", "Daily check-in records and historical attendance logs.")
     service = AttendanceService(get_database())
     search = st.text_input("Search by name", placeholder="e.g. Asha")
     today, history = st.tabs(["Today", "History"])
@@ -231,21 +261,20 @@ def attendance_page() -> None:
     with today:
         rows = attendance_rows(service.for_day(search=search or None))
         st.caption(f"{len(rows)} record(s) today")
-        _table(rows, "No attendance today.")
+        ui.table(rows, "No attendance today.", "today")
 
     with history:
         start, stop = _date_range("Dates", 30, key="attendance_dates")
         rows = attendance_rows(service.history(start, stop, search=search or None))
         st.caption(f"{len(rows)} record(s) from {start:%d %b %Y} to {stop:%d %b %Y}")
-        _table(rows, "No records.")
+        ui.table(rows, "No records.", "history")
 
 
 # ---- Recognition Logs -------------------------------------------------------------------------------
 
 def logs_page() -> None:
-    st.title("Recognition Logs")
-    st.caption("Every decision at the camera. For unknown people only the time and score are kept: "
-               "no image, no embedding.")
+    _header("Recognition Logs", "Every decision at the camera. For unknown people only the time and score are "
+            "kept: no image, no embedding.")
     options = {"All": None, **{label: key for key, label in RESULT_LABELS.items()}}
     c1, c2 = st.columns(2)
     choice = c1.selectbox("Result", list(options))
@@ -254,12 +283,22 @@ def logs_page() -> None:
 
     rows = recognition_log_rows(get_database(), options[choice], start, stop, limit=1000)
     counts = {label: sum(r["Result"] == label for r in rows) for label in RESULT_LABELS.values()}
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Known recognitions", counts["Known"])
-    m2.metric("Unknown detections", counts["Unknown"])
-    m3.metric("Liveness failed", counts["Liveness failed"])
-    _table(rows, "No logs for these filters.")
+    ui.cards([
+        {"label": "Known recognitions", "value": counts["Known"], "icon": "verified_user", "sub": "Passed liveness"},
+        {"label": "Unknown detections", "value": counts["Unknown"], "icon": "person_search", "sub": "Below threshold"},
+        {"label": "Liveness failed", "value": counts["Liveness failed"], "icon": "gpp_maybe", "sub": "Possible spoof"},
+    ])
+    ui.table(rows, "No logs for these filters.", "logs")
 
+
+# Sidebar icons (Material Symbols names)
+ICONS = {
+    "Dashboard": "space_dashboard",
+    "Registration": "person_add",
+    "Recognition": "center_focus_strong",
+    "Attendance": "fact_check",
+    "Recognition Logs": "history",
+}
 
 PAGES = {
     "Dashboard": dashboard_page,

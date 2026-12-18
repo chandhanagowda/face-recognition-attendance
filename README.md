@@ -367,7 +367,9 @@ similarities show as 1.00.
 **Recognition Logs**: known, unknown and liveness-failed decisions with time and similarity
 ![Recognition Logs](docs/images/recognition_logs.png)
 
-The **Recognition** page shows the live webcam with the overlays seen at the top of this README.
+**Recognition**: settings at a glance; with the camera on, the live feed shows the overlays seen at the
+top of this README
+![Recognition](docs/images/recognition.png)
 
 ## Testing
 
