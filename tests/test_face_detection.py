@@ -156,3 +156,26 @@ def test_factory_falls_back_to_haar_when_model_unavailable(monkeypatch):
 
     monkeypatch.setattr(mf, "ensure_model_file", fail)
     assert isinstance(fd.create_face_detector("yunet"), HaarFaceDetector)
+
+
+def test_large_image_is_detected_on_a_smaller_copy(face_image):
+    """Big photos are scaled down for detection; boxes and keypoints come back in full-size pixels."""
+    from app.model_files import ensure_model_file
+
+    big = cv2.resize(face_image, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)     # 2048 px, face ~400 px
+    detector = fd.YuNetFaceDetector(ensure_model_file("yunet"), max_side=640)
+    (face,) = detector.detect(big)
+    expected = tuple(4 * v for v in ASTRONAUT_FACE_BOX)
+    assert iou(face.box, expected) > 0.5
+    x, y, w, h = face.box
+    for px, py in face.keypoints.values():          # eyes, nose, mouth inside the full-size box
+        assert x <= px <= x + w and y <= py <= y + h
+    assert face.score >= 0.9
+
+
+def test_small_images_are_not_rescaled(face_image):
+    from app.model_files import ensure_model_file
+
+    a = fd.YuNetFaceDetector(ensure_model_file("yunet"), max_side=640).detect(face_image)
+    b = fd.YuNetFaceDetector(ensure_model_file("yunet"), max_side=0).detect(face_image)
+    assert [d.box for d in a] == [d.box for d in b]

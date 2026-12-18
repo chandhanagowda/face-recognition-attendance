@@ -80,10 +80,12 @@ class YuNetFaceDetector:
         nms_threshold: float = 0.3,
         min_face_size: int = settings.min_face_size,
         top_k: int = 5000,
+        max_side: int = settings.detection_max_side,
     ) -> None:
         if not 0.0 < score_threshold < 1.0:
             raise ValueError("score_threshold must be between 0 and 1")
         self.min_face_size = min_face_size
+        self.max_side = max_side
         # nms_threshold: Non-Maximum Suppression merges overlapping boxes for the same face;
         # boxes overlapping by more than 30% (IoU) are treated as duplicates.
         self._detector = cv2.FaceDetectorYN.create(
@@ -94,16 +96,24 @@ class YuNetFaceDetector:
     def detect(self, frame: np.ndarray) -> list[FaceDetection]:
         _validate_frame(frame)
         h, w = frame.shape[:2]
-        if self._input_size != (w, h):  # the network must be told the frame size
-            self._detector.setInputSize((w, h))
-            self._input_size = (w, h)
+        # Large images: detect on a smaller copy (YuNet underrates very large faces),
+        # then scale the results back to the original image.
+        scale = min(1.0, self.max_side / max(h, w)) if self.max_side else 1.0
+        small = frame if scale == 1.0 else cv2.resize(frame, (round(w * scale), round(h * scale)),
+                                                      interpolation=cv2.INTER_AREA)
+        sh, sw = small.shape[:2]
+        if self._input_size != (sw, sh):  # the network must be told the frame size
+            self._detector.setInputSize((sw, sh))
+            self._input_size = (sw, sh)
 
-        _, faces = self._detector.detect(frame)
+        _, faces = self._detector.detect(small)
         if faces is None:  # OpenCV returns None, not an empty array, when there are no faces
             return []
 
         detections = []
         for row in faces:
+            row = row.copy()
+            row[:14] /= scale                # boxes and keypoints back to full-image pixels
             box = _clip_box(*row[:4], w, h)
             if min(box[2], box[3]) < self.min_face_size:
                 continue

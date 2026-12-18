@@ -64,6 +64,12 @@ class Settings:
     # Faces smaller than this (in pixels) are ignored: they are too far away to give the
     # recognition model enough detail (it works on 160x160 images).
     min_face_size: int = _env_int("MIN_FACE_SIZE", 40)
+    # Images larger than this (longest side, pixels) are scaled down for DETECTION only;
+    # boxes are mapped back and everything else uses the full image. Measured: faces
+    # filling a 960 px photo score only 0.69-0.81 at full size (one fell below 0.8 and
+    # was missed) but 0.90-0.96 at 640 px; webcam frames (640x480) are unaffected.
+    # 0 = never scale.
+    detection_max_side: int = _env_int("DETECTION_MAX_SIDE", 640)
 
     # --- Facial landmarks (Phase 3) ---
     # MediaPipe's own confidence that the crop really contains a face before it places
@@ -214,6 +220,7 @@ class Settings:
         one_of("face_detector", "yunet", "haar")
         between("face_detection_threshold", 0, 1)
         at_least("min_face_size", 1)
+        at_least("detection_max_side", 0)
         between("landmark_min_confidence", 0, 1)
         between("landmark_crop_margin", 0, 1)
         at_least("aligned_face_size", 32)
