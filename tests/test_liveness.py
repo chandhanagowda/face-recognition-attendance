@@ -257,6 +257,28 @@ def test_nothing_logged_while_still_checking(db, open_face):
         assert repository.list_recognition_logs(s) == []
 
 
+@pytest.mark.parametrize("first", [np.array([0, 1, 0], np.float32),    # another registered employee
+                                   np.array([0, 0, 1], np.float32)])   # an unregistered person
+def test_liveness_does_not_carry_over_to_a_photo_held_up_in_the_same_place(db, open_face, first):
+    """Someone live in view (blinks), then holds a photo of Asha where their face was:
+    the tracker keeps the same track, but Asha's face has not proven it is live."""
+    with db.session() as s:
+        repository.create_user(s, name="Ravi", email="r@example.com", employee_id="EMP002",
+                               embedding=first, model_name="fake", samples=[])
+    matcher = FaceMatcher([StoredFace(1, "Asha", "EMP001", ASHA, ASHA[None, :]),
+                           StoredFace(2, "Ravi", "EMP002", first, first[None, :])][: 2 if first[1] else 1],
+                          threshold=0.5)
+    svc = RecognitionService(FakePipeline(), matcher, db, CONFIG)
+    when = datetime(2026, 1, 5, 9, 0, tzinfo=timezone.utc)
+    blink = [open_face] * 10 + [closed_eyes(open_face)] * 3 + [open_face] * 3
+    frames = [(lm, first) for lm in blink] + [(open_face, ASHA)] * FPS     # then 1 s of Asha's photo
+    for i, (lm, emb) in enumerate(frames):
+        d = svc.process([(lm, emb)], i / FPS, when)[0]
+    assert d.name == "Asha" and not d.granted and d.access == "Checking..."
+    with db.session() as s:
+        assert all(a.user_id != 1 for a in repository.list_attendance(s))
+
+
 def test_liveness_can_be_switched_off(db, open_face):
     svc = RecognitionService(FakePipeline(), service(db).matcher, None, replace(CONFIG, liveness_enabled=False))
     d = run(svc, [open_face] * 3)

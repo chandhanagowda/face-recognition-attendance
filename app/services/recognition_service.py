@@ -83,6 +83,8 @@ class RecognitionService:
         self.tracker = FaceTracker(config.track_iou_threshold, config.track_max_missing_s, config.decision_frames)
         self.attendance = AttendanceService(db, config) if db is not None and mark_attendance else None
         self._liveness: dict[int, LivenessDetector] = {}
+        # track_id -> (status, user_id) its liveness was gathered for; see _check_identity
+        self._liveness_identity: dict[int, tuple] = {}
         # track_id -> (result, monotonic time it was checked): avoids a database query every frame
         self._attendance: dict[int, tuple[AttendanceResult, float]] = {}
 
@@ -92,6 +94,17 @@ class RecognitionService:
         detector = self._liveness.setdefault(track.track_id, LivenessDetector(self.config))
         return detector.update(face.landmarks, now)
 
+    def _check_identity(self, track: Track) -> None:
+        """Liveness belongs to the face that showed it. If a track's decision changes to a
+        different person (e.g. someone blinks, then holds a photo of an employee where their
+        face was, so the tracker keeps the same track), liveness starts over for the new face."""
+        if track.decision is None:
+            return
+        identity = (track.decision.status, track.decision.user_id)
+        if self._liveness_identity.setdefault(track.track_id, identity) != identity:
+            self._liveness.pop(track.track_id, None)
+            self._liveness_identity[track.track_id] = identity
+
     def process(self, frame: np.ndarray, now: float, wall_time: datetime | None = None) -> list[FaceDecision]:
         """`now`: monotonic seconds (for timing); `wall_time`: real time for the log (default: now, UTC)."""
         faces = self.pipeline.process(frame)
@@ -99,12 +112,14 @@ class RecognitionService:
         # Forget liveness state of faces that left the view (a returning face starts over)
         self._liveness = {tid: det for tid, det in self._liveness.items() if tid in self.tracker.tracks}
         self._attendance = {tid: a for tid, a in self._attendance.items() if tid in self.tracker.tracks}
+        self._liveness_identity = {tid: i for tid, i in self._liveness_identity.items() if tid in self.tracker.tracks}
 
         decisions = []
         for face, track in zip(faces, tracks):
             match = self.matcher.match(face.embedding)
             track.add_result(match, self.tracker.frames_needed)
-            live = self._liveness_for(track, face, now)
+            self._check_identity(track)
+            live =self._liveness_for(track, face, now)
             liveness: LivenessStatus = live.status if live else "off"
             message = live.message if live else ""
 
