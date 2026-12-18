@@ -39,5 +39,5 @@ python -m pytest                           # run tests
 - [x] Phase 10 – Attendance (known + live only; duplicate prevention with a configurable cooldown checked in the database) · `python -m demos.attendance [--history]`
 - [x] Phase 11 – SQLite/SQLAlchemy integration (indexes, database-level checks, schema check on start-up, dashboard queries; see [docs/DATABASE.md](docs/DATABASE.md))
 - [x] Phase 12 – Streamlit dashboard (Dashboard, Registration, Recognition, Attendance, Recognition Logs) · `streamlit run streamlit_app.py`
-- [ ] Phase 13 – Testing and error handling
+- [x] Phase 13 – Testing and error handling (settings validated at start-up, clear messages for expected failures; see [docs/TESTING.md](docs/TESTING.md))
 - [ ] Phase 14 – Documentation and GitHub cleanup

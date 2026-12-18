@@ -13,6 +13,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from app.errors import ConfigError
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")  # optional; .env is gitignored
 
@@ -129,7 +131,6 @@ class Settings:
     # (a door camera sees people come and go all day); 720 or more = roughly once per working day.
     attendance_cooldown_minutes: float = _env_float("ATTENDANCE_COOLDOWN_MINUTES", 60)
 
-
     # --- Basic liveness (Phase 9) --- NOT production-grade anti-spoofing.
     liveness_enabled: bool = os.getenv("LIVENESS_ENABLED", "true").lower() in ("1", "true", "yes")
     # Which signal proves a live person: "blink", "movement" or "either".
@@ -186,7 +187,72 @@ class Settings:
     #   normal changes in pose and expression.
     registration_consistency: float = _env_float("REGISTRATION_CONSISTENCY", 0.6)
 
-    log_level: str = os.getenv("LOG_LEVEL", "INFO")
+    log_level: str = os.getenv("LOG_LEVEL", "INFO").upper()
+
+    def __post_init__(self) -> None:
+        """Check every value once, at start-up, and report all problems together.
+        A wrong value in .env should stop the app with a clear message, not cause odd
+        behaviour later (e.g. a threshold of 5 would silently make everyone Unknown)."""
+        problems = []
+
+        def check(ok: bool, name: str, rule: str) -> None:
+            if not ok:
+                problems.append(f"{name.upper()}={getattr(self, name)!r}: {rule}")
+
+        def between(name: str, lo: float, hi: float) -> None:
+            check(lo <= getattr(self, name) <= hi, name, f"must be between {lo} and {hi}")
+
+        def at_least(name: str, lo: float) -> None:
+            check(getattr(self, name) >= lo, name, f"must be at least {lo}")
+
+        def one_of(name: str, *options: str) -> None:
+            check(getattr(self, name) in options, name, f"must be one of {', '.join(options)}")
+
+        at_least("camera_index", 0)
+        at_least("frame_width", 160)
+        at_least("frame_height", 120)
+        one_of("face_detector", "yunet", "haar")
+        between("face_detection_threshold", 0, 1)
+        at_least("min_face_size", 1)
+        between("landmark_min_confidence", 0, 1)
+        between("landmark_crop_margin", 0, 1)
+        at_least("aligned_face_size", 32)
+        between("aligned_eye_x", 0.05, 0.45)
+        between("aligned_eye_y", 0.05, 0.95)
+        between("recognition_threshold", -1, 1)
+        between("recognition_ambiguity_margin", 0, 1)
+        between("track_iou_threshold", 0, 1)
+        at_least("track_max_missing_s", 0)
+        at_least("decision_frames", 1)
+        at_least("log_cooldown_s", 0)
+        at_least("attendance_cooldown_minutes", 0)
+        one_of("liveness_mode", "blink", "movement", "either")
+        between("liveness_ear_drop", 0, 1)
+        between("liveness_ear_reopen", 0, 1)
+        check(self.liveness_ear_drop < self.liveness_ear_reopen, "liveness_ear_drop",
+              "must be below LIVENESS_EAR_REOPEN (eyes must close further than they reopen)")
+        at_least("liveness_max_blink_s", 0.1)
+        between("liveness_shape_tolerance", 0, 1)
+        between("liveness_yaw_change", 0, 1)
+        at_least("liveness_baseline_frames", 1)
+        at_least("liveness_timeout_s", 0)
+        at_least("registration_samples", 1)
+        at_least("registration_interval_s", 0)
+        at_least("registration_min_sharpness", 0)
+        at_least("registration_min_eye_distance", 0)
+        between("registration_min_brightness", 0, 255)
+        between("registration_max_brightness", 0, 255)
+        check(self.registration_min_brightness < self.registration_max_brightness, "registration_min_brightness",
+              "must be below REGISTRATION_MAX_BRIGHTNESS")
+        between("registration_max_roll", 0, 90)
+        between("registration_yaw_min", 0, 1)
+        between("registration_yaw_max", 0, 1)
+        check(self.registration_yaw_min < self.registration_yaw_max, "registration_yaw_min",
+              "must be below REGISTRATION_YAW_MAX")
+        between("registration_consistency", -1, 1)
+        one_of("log_level", "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+        if problems:
+            raise ConfigError("Invalid settings (check your .env file):\n  " + "\n  ".join(problems))
 
 
 settings = Settings()

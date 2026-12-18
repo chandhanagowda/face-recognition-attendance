@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.config import settings
+from app.errors import AppError
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,7 @@ MODEL_FILES: dict[str, ModelFile] = {
 }
 
 
-class ModelDownloadError(RuntimeError):
+class ModelDownloadError(AppError, RuntimeError):
     """A model file could not be downloaded or failed its checksum."""
 
 

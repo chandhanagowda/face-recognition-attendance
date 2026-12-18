@@ -19,6 +19,7 @@ from app.camera import open_camera, read_frame
 from app.database.database import Database
 from app.services.face_pipeline import FacePipeline
 from app.services.registration_service import RegistrationError, RegistrationSession, validate_user_info
+from demos import run_demo
 
 WINDOW = "Registration (q: cancel)"
 
@@ -71,4 +72,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_demo(main))

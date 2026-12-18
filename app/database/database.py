@@ -26,11 +26,12 @@ from sqlalchemy import Engine, create_engine, event, inspect, make_url, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
+from app.errors import AppError
 
 SCHEMA_VERSION = 1
 
 
-class SchemaError(RuntimeError):
+class SchemaError(AppError, RuntimeError):
     """The database file does not match what this version of the code expects."""
 
 

@@ -6,6 +6,7 @@ Keys: q or Esc = quit, s = save a snapshot to data/snapshots/, d = switch detect
 from __future__ import annotations
 
 import argparse
+import sys
 import time
 from datetime import datetime
 
@@ -14,6 +15,7 @@ import cv2
 from app.camera import open_camera, read_frame
 from app.config import settings
 from app.detection.face_detector import create_face_detector, draw_detections
+from demos import run_demo
 
 WINDOW = "Phase 2 - Face detection (q: quit, s: snapshot, d: switch detector)"
 
@@ -58,4 +60,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(run_demo(main))

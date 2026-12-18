@@ -12,6 +12,7 @@ import sys
 
 from app.database import repository
 from app.database.database import Database
+from demos import run_demo
 
 
 def main() -> int:
@@ -40,4 +41,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_demo(main))

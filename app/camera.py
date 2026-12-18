@@ -9,9 +9,10 @@ import cv2
 import numpy as np
 
 from app.config import settings
+from app.errors import AppError
 
 
-class CameraError(RuntimeError):
+class CameraError(AppError, RuntimeError):
     """The webcam could not be opened or stopped returning frames."""
 
 

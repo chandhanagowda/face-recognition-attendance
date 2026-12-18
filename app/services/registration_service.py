@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from app.config import Settings, settings
+from app.errors import AppError
 from app.database import repository
 from app.database.database import Database
 from app.database.models import User
@@ -31,7 +32,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 EMPLOYEE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,50}$")
 
 
-class RegistrationError(ValueError):
+class RegistrationError(AppError, ValueError):
     """Registration cannot go ahead (invalid details, duplicate, too few samples...)."""
 
 

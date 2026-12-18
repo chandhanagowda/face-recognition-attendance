@@ -9,6 +9,7 @@ or having someone else step in. The reference is kept in memory only, never save
 """
 from __future__ import annotations
 
+import sys
 import time
 
 import cv2
@@ -20,6 +21,7 @@ from app.config import settings
 from app.detection.face_detector import create_face_detector
 from app.landmarks.face_landmarks import create_landmark_detector
 from app.recognition.embedding_model import FaceEmbedder
+from demos import run_demo
 
 WINDOW = "Phase 5 - Face embeddings (r: set reference, c: clear, q: quit)"
 # Colour cut-off: the configured recognition threshold (chosen in Phase 7, see app/config.py).
@@ -70,4 +72,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(run_demo(main))

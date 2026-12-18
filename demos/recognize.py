@@ -15,6 +15,7 @@ Liveness is BASIC (blink / head turn), not production-grade anti-spoofing.
 from __future__ import annotations
 
 import argparse
+import sys
 import time
 from dataclasses import replace
 
@@ -27,6 +28,7 @@ from app.recognition.face_matcher import FaceMatcher
 from app.services.face_pipeline import FacePipeline
 from app.services.recognition_service import RecognitionService
 from app.visualization import draw_decisions
+from demos import run_demo
 
 WINDOW = "Recognition (q: quit, r: reload users)"
 
@@ -66,4 +68,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(run_demo(main))

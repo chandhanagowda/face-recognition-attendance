@@ -5,6 +5,7 @@ Keys: q or Esc = quit, s = save a snapshot. Tilt your head: the aligned face sta
 """
 from __future__ import annotations
 
+import sys
 from datetime import datetime
 
 import cv2
@@ -15,6 +16,7 @@ from app.camera import open_camera, read_frame
 from app.config import settings
 from app.detection.face_detector import create_face_detector, crop_face, draw_detections
 from app.landmarks.face_landmarks import create_landmark_detector
+from demos import run_demo
 
 WINDOW = "Phase 4 - Face alignment (q: quit, s: snapshot)"
 PANEL = settings.aligned_face_size
@@ -70,4 +72,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(run_demo(main))

@@ -44,6 +44,7 @@ import tensorflow as tf
 
 from app.alignment.face_alignment import NormalizeMode, preprocess_for_model
 from app.config import settings
+from app.errors import AppError
 from app.recognition.inception_resnet_v1 import build_inception_resnet_v1
 
 logger = logging.getLogger(__name__)
@@ -56,7 +57,7 @@ EMBEDDING_MODELS = {
 INPUT_SIZE = 160
 
 
-class WeightLoadError(RuntimeError):
+class WeightLoadError(AppError, RuntimeError):
     """The weight file does not match the network architecture."""
 
 

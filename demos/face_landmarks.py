@@ -5,6 +5,7 @@ Keys: q or Esc = quit, m = show/hide all 478 mesh points, s = save a snapshot
 """
 from __future__ import annotations
 
+import sys
 import time
 from datetime import datetime
 
@@ -14,6 +15,7 @@ from app.camera import open_camera, read_frame
 from app.config import settings
 from app.detection.face_detector import create_face_detector, draw_detections
 from app.landmarks.face_landmarks import create_landmark_detector, draw_landmarks
+from demos import run_demo
 
 WINDOW = "Phase 3 - Facial landmarks (q: quit, m: mesh, s: snapshot)"
 
@@ -49,4 +51,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(run_demo(main))

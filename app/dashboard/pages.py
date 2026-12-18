@@ -17,6 +17,7 @@ import numpy as np
 import streamlit as st
 
 from app.camera import CameraError, open_camera, read_frame
+from app.errors import AppError
 from app.config import settings
 from app.dashboard.resources import get_database, get_pipeline
 from app.database import repository
@@ -114,12 +115,12 @@ def registration_page() -> None:
         if st.button("Cancel registration"):
             st.session_state.pop("registering", None)
             st.rerun()
-        _capture_registration(user, RegistrationSession, RegistrationError)
+        _capture_registration(user, RegistrationSession)
 
     _users_table()
 
 
-def _capture_registration(user, RegistrationSession, RegistrationError) -> None:
+def _capture_registration(user, RegistrationSession) -> None:
     status, frame_slot, warn_slot = st.empty(), st.empty(), st.empty()
     progress = st.progress(0.0, text=f"Registering {user.name}")
     try:
@@ -144,7 +145,7 @@ def _capture_registration(user, RegistrationSession, RegistrationError) -> None:
         st.session_state.pop("registering", None)
         status.success(f"Registered {saved.name} ({saved.employee_id}).")
         frame_slot.empty()
-    except (CameraError, RegistrationError) as exc:
+    except AppError as exc:            # camera, models or registration: clear the attempt, show why
         st.session_state.pop("registering", None)
         status.error(str(exc))
 

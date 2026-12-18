@@ -8,10 +8,12 @@ Run:
 from __future__ import annotations
 
 import argparse
+import sys
 from datetime import date
 
 from app.database.database import Database
 from app.services.attendance_service import AttendanceService, local_time
+from demos import run_demo
 
 
 def main() -> None:
@@ -38,4 +40,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(run_demo(main))
