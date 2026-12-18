@@ -23,11 +23,19 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 import numpy as np
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, LargeBinary, String
+from sqlalchemy import CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
 EMBEDDING_DTYPE = np.dtype("<f4")  # little-endian float32
+
+# Allowed values (also enforced by CHECK constraints in the database itself)
+RECOGNITION_RESULTS = ("known", "unknown", "liveness_failed")
+ATTENDANCE_STATUSES = ("present",)
+
+
+def _in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({', '.join(repr(v) for v in values)})"
 
 
 def encode_embedding(vector: np.ndarray) -> bytes:
@@ -126,6 +134,12 @@ class RecognitionLog(Base):
     """
 
     __tablename__ = "recognition_logs"
+    __table_args__ = (
+        # Dashboard: "unknown faces today" = filter by result, then a time range
+        Index("ix_recognition_logs_result_timestamp", "result", "timestamp"),
+        CheckConstraint(_in("result", RECOGNITION_RESULTS), name="ck_recognition_logs_result"),
+        CheckConstraint("similarity_score BETWEEN -1 AND 1", name="ck_recognition_logs_similarity"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # NULL for unknown people; SET NULL keeps the log if the user is later deleted
@@ -150,9 +164,16 @@ class Attendance(Base):
     """
 
     __tablename__ = "attendance"
+    __table_args__ = (
+        # The duplicate check runs "this user's latest record" on every new visit:
+        # one index on (user_id, timestamp) answers it without scanning the table.
+        Index("ix_attendance_user_id_timestamp", "user_id", "timestamp"),
+        CheckConstraint(_in("status", ATTENDANCE_STATUSES), name="ck_attendance_status"),
+        CheckConstraint("similarity_score BETWEEN -1 AND 1", name="ck_attendance_similarity"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     name: Mapped[str] = mapped_column(String(100))
     timestamp: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
     similarity_score: Mapped[float] = mapped_column(Float)

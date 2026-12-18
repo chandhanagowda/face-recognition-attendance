@@ -37,7 +37,7 @@ python -m pytest                           # run tests
 - [x] Phase 8 – Unknown-person handling (face tracking, 3-frame decisions, recognition log with cooldown; no biometrics stored for unknowns)
 - [x] Phase 9 – Basic liveness detection (blink via Eye Aspect Ratio, or head turn; recognised but not live = access denied). A basic mechanism, **not** production-grade anti-spoofing: a video replay or a 3D mask can pass it.
 - [x] Phase 10 – Attendance (known + live only; duplicate prevention with a configurable cooldown checked in the database) · `python -m demos.attendance [--history]`
-- [ ] Phase 11 – SQLite/SQLAlchemy integration
+- [x] Phase 11 – SQLite/SQLAlchemy integration (indexes, database-level checks, schema check on start-up, dashboard queries; see [docs/DATABASE.md](docs/DATABASE.md))
 - [ ] Phase 12 – Streamlit dashboard
 - [ ] Phase 13 – Testing and error handling
 - [ ] Phase 14 – Documentation and GitHub cleanup

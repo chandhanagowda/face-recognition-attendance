@@ -8,7 +8,14 @@ import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.database.models import Attendance, FaceSample, RecognitionLog, User, encode_embedding
+from app.database.models import (
+    RECOGNITION_RESULTS,
+    Attendance,
+    FaceSample,
+    RecognitionLog,
+    User,
+    encode_embedding,
+)
 
 
 @dataclass(frozen=True)
@@ -87,7 +94,7 @@ def load_faces(session: Session, model_name: str) -> list[StoredFace]:
 def add_recognition_log(
     session: Session, *, user_id: int | None, timestamp, similarity: float, result: str, reason: str = ""
 ) -> RecognitionLog:
-    if result not in ("known", "unknown", "liveness_failed"):
+    if result not in RECOGNITION_RESULTS:
         raise ValueError("result must be 'known', 'unknown' or 'liveness_failed'")
     if (result != "unknown") != (user_id is not None):
         raise ValueError("A known or liveness_failed result needs a user_id; an unknown result must not have one")
@@ -98,13 +105,39 @@ def add_recognition_log(
     return log
 
 
-def list_recognition_logs(session: Session, result: str | None = None, limit: int = 100) -> list[RecognitionLog]:
-    """Newest first; optionally only 'known' or 'unknown'."""
+def list_recognition_logs(
+    session: Session,
+    result: str | None = None,
+    limit: int | None = 100,
+    *,
+    start: datetime | None = None,
+    end: datetime | None = None,
+) -> list[RecognitionLog]:
+    """Newest first; optionally one result type and a time range (`start` inclusive, `end` exclusive)."""
     query = select(RecognitionLog)
     if result:
         query = query.where(RecognitionLog.result == result)
-    query = query.order_by(RecognitionLog.timestamp.desc(), RecognitionLog.id.desc()).limit(limit)
+    if start is not None:
+        query = query.where(RecognitionLog.timestamp >= start)
+    if end is not None:
+        query = query.where(RecognitionLog.timestamp < end)
+    query = query.order_by(RecognitionLog.timestamp.desc(), RecognitionLog.id.desc())
+    if limit is not None:
+        query = query.limit(limit)
     return list(session.scalars(query))
+
+
+def count_recognitions(session: Session, start: datetime, end: datetime) -> dict[str, int]:
+    """Number of recognition-log entries per result in [start, end), every result present (0 if none)."""
+    rows = session.execute(
+        select(RecognitionLog.result, func.count())
+        .where(RecognitionLog.timestamp >= start, RecognitionLog.timestamp < end)
+        .group_by(RecognitionLog.result)
+    ).all()
+    counts = dict.fromkeys(RECOGNITION_RESULTS, 0)
+    counts.update({result: n for result, n in rows})
+    return counts
+
 
 
 def add_attendance(session: Session, *, user_id: int, name: str, timestamp: datetime, similarity: float,
@@ -149,3 +182,24 @@ def list_attendance(
     if limit is not None:
         query = query.limit(limit)
     return list(session.scalars(query))
+
+
+def count_users(session: Session) -> int:
+    return session.scalar(select(func.count()).select_from(User))
+
+
+def attendance_summary(session: Session, start: datetime, end: datetime) -> tuple[int, int]:
+    """(records, distinct people) marked in [start, end)."""
+    records, people = session.execute(
+        select(func.count(), func.count(func.distinct(Attendance.user_id)))
+        .where(Attendance.timestamp >= start, Attendance.timestamp < end)
+    ).one()
+    return records, people
+
+
+def users_without_attendance(session: Session, start: datetime, end: datetime) -> list[User]:
+    """Registered users with no attendance record in [start, end) ("absent today")."""
+    present = select(Attendance.user_id).where(
+        Attendance.timestamp >= start, Attendance.timestamp < end, Attendance.user_id.is_not(None)
+    )
+    return list(session.scalars(select(User).where(User.id.not_in(present)).order_by(User.name)))

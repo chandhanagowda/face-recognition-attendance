@@ -129,6 +129,7 @@ class Settings:
     # (a door camera sees people come and go all day); 720 or more = roughly once per working day.
     attendance_cooldown_minutes: float = _env_float("ATTENDANCE_COOLDOWN_MINUTES", 60)
 
+
     # --- Basic liveness (Phase 9) --- NOT production-grade anti-spoofing.
     liveness_enabled: bool = os.getenv("LIVENESS_ENABLED", "true").lower() in ("1", "true", "yes")
     # Which signal proves a live person: "blink", "movement" or "either".
