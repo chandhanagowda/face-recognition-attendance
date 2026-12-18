@@ -122,6 +122,33 @@ class Settings:
     # person standing in view does not create a row every frame.
     log_cooldown_s: float = _env_float("LOG_COOLDOWN_S", 60)
 
+    # --- Basic liveness (Phase 9) --- NOT production-grade anti-spoofing.
+    liveness_enabled: bool = os.getenv("LIVENESS_ENABLED", "true").lower() in ("1", "true", "yes")
+    # Which signal proves a live person: "blink", "movement" or "either".
+    liveness_mode: str = os.getenv("LIVENESS_MODE", "either")
+    # Blink = Eye Aspect Ratio falls below this fraction of the person's own open-eye
+    # baseline, then recovers. Open eyes measured ~0.31 on the test photo; tipping a
+    # printed photo backwards lowered EAR by at most 21% (to 0.79x), so 0.65x needs a
+    # genuine eyelid closure. (Typical closed-eye EAR is well under half the open value;
+    # this is from the EAR literature, not measured here: the webcam was unavailable.)
+    liveness_ear_drop: float = _env_float("LIVENESS_EAR_DROP", 0.65)
+    liveness_ear_reopen: float = _env_float("LIVENESS_EAR_REOPEN", 0.85)
+    # A blink lasts ~0.1-0.4 s; allow up to 1 s for a deliberate slow blink.
+    liveness_max_blink_s: float = _env_float("LIVENESS_MAX_BLINK_S", 1.0)
+    # Guard against tipping a photo: a real blink changes only the eyes, so the face's
+    # height-to-eye-distance shape must stay within 10% of its baseline. Tipping a photo
+    # changed it by 11-27% in testing.
+    liveness_shape_tolerance: float = _env_float("LIVENESS_SHAPE_TOLERANCE", 0.10)
+    # Head movement = the nose's position along the eye line changes by this much. Moving,
+    # tilting or turning a flat photo changed it by at most 0.025 in testing; 0.08 is ~3x
+    # that. Geometrically about an 11-degree head turn (estimate, not measured on video).
+    liveness_yaw_change: float = _env_float("LIVENESS_YAW_CHANGE", 0.08)
+    # Frames needed to learn the person's open-eye baseline before blinks can be judged.
+    liveness_baseline_frames: int = _env_int("LIVENESS_BASELINE_FRAMES", 5)
+    # People blink every ~3-4 s on average, so 5 s gives most a natural blink; after that
+    # the screen asks them to blink (they can still pass later).
+    liveness_timeout_s: float = _env_float("LIVENESS_TIMEOUT_S", 5.0)
+
     # --- Registration (Phase 6) ---
     # Several samples cover small changes in pose and expression; 5 takes ~3 seconds.
     registration_samples: int = _env_int("REGISTRATION_SAMPLES", 5)

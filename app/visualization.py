@@ -4,7 +4,13 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-COLORS = {"known": (0, 180, 0), "unknown": (0, 0, 220), "checking": (0, 190, 255)}  # BGR
+COLORS = {"Granted": (0, 180, 0), "Denied": (0, 0, 220), "Checking...": (0, 190, 255)}  # BGR, by access
+
+
+def _color(d) -> tuple[int, int, int]:
+    """Green only when access is granted: a recognised face that is not yet live stays orange,
+    one that failed liveness turns red."""
+    return COLORS[d.access]
 
 
 def draw_decisions(frame: np.ndarray, decisions) -> np.ndarray:
@@ -12,7 +18,7 @@ def draw_decisions(frame: np.ndarray, decisions) -> np.ndarray:
     out = frame.copy()
     for d in decisions:
         x, y, w, h = d.face.detection.box
-        color = COLORS[d.status]
+        color = _color(d)
         cv2.rectangle(out, (x, y), (x + w, y + h), color, 2)
 
         lines = d.lines

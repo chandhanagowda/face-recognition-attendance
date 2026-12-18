@@ -86,10 +86,10 @@ def load_faces(session: Session, model_name: str) -> list[StoredFace]:
 def add_recognition_log(
     session: Session, *, user_id: int | None, timestamp, similarity: float, result: str, reason: str = ""
 ) -> RecognitionLog:
-    if result not in ("known", "unknown"):
-        raise ValueError("result must be 'known' or 'unknown'")
-    if (result == "known") != (user_id is not None):
-        raise ValueError("A known result needs a user_id; an unknown result must not have one")
+    if result not in ("known", "unknown", "liveness_failed"):
+        raise ValueError("result must be 'known', 'unknown' or 'liveness_failed'")
+    if (result != "unknown") != (user_id is not None):
+        raise ValueError("A known or liveness_failed result needs a user_id; an unknown result must not have one")
     log = RecognitionLog(user_id=user_id, timestamp=timestamp, similarity_score=float(similarity),
                          result=result, reason=reason)
     session.add(log)

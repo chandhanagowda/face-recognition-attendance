@@ -108,7 +108,7 @@ class RecognitionLog(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)  # when the face was seen
     similarity_score: Mapped[float] = mapped_column(Float)
-    result: Mapped[str] = mapped_column(String(20))   # "known" or "unknown"
+    result: Mapped[str] = mapped_column(String(20))   # "known", "unknown" or "liveness_failed"
     reason: Mapped[str] = mapped_column(String(100), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)  # when the row was written
 

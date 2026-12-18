@@ -34,8 +34,8 @@ python -m pytest                           # run tests
 - [x] Phase 5 – TensorFlow/Keras FaceNet embeddings (Inception-ResNet-v1, 512-d; 99.2% on LFW, see [evaluation/RESULTS.md](evaluation/RESULTS.md)) · demo: `python -m demos.face_embedding`
 - [x] Phase 6 – User registration (quality-checked samples, embeddings in SQLite) · `python -m demos.register_user --name ... --email ... --employee-id ...`, `python -m demos.manage_users list`
 - [x] Phase 7 – Recognition (cosine similarity, 1:N; threshold 0.50 from LFW 10-fold, 99.38% CV accuracy) · demo: `python -m demos.recognize`
-- [ ] Phase 8 – Unknown-person handling
-- [ ] Phase 9 – Basic liveness detection
+- [x] Phase 8 – Unknown-person handling (face tracking, 3-frame decisions, recognition log with cooldown; no biometrics stored for unknowns)
+- [x] Phase 9 – Basic liveness detection (blink via Eye Aspect Ratio, or head turn; recognised but not live = access denied). A basic mechanism, **not** production-grade anti-spoofing: a video replay or a 3D mask can pass it.
 - [ ] Phase 10 – Attendance
 - [ ] Phase 11 – SQLite/SQLAlchemy integration
 - [ ] Phase 12 – Streamlit dashboard

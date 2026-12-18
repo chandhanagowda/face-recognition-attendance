@@ -1,17 +1,21 @@
-"""Live recognition demo (Phases 7-8): who is in front of the camera?
+"""Live recognition demo (Phases 7-9): who is in front of the camera, and are they live?
 
-Run:  python -m demos.recognize [--no-log]
+Run:  python -m demos.recognize [--no-log] [--no-liveness]
 Keys: q or Esc = quit, r = reload users (after registering someone new)
 
-Known people:   name / Similarity / Access: Granted
-Unknown people: Unknown Person / Similarity / Access: Denied
+Known + live:       name / Similarity / Access: Granted                       (green)
+Known, not yet live: name / Similarity / Please blink or turn your head        (orange)
+Known, no liveness in 5 s: ... / Access: Denied, logged as liveness_failed      (red)
+Unknown people:     Unknown Person / Similarity / Access: Denied               (red)
 Each decision needs 3 agreeing frames ("Checking..." until then). Decisions are
 written to the recognition log once per person per minute (no images, no embeddings).
+Liveness is BASIC (blink / head turn), not production-grade anti-spoofing.
 """
 from __future__ import annotations
 
 import argparse
 import time
+from dataclasses import replace
 
 import cv2
 
@@ -29,12 +33,14 @@ WINDOW = "Recognition (q: quit, r: reload users)"
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-log", action="store_true", help="do not write recognition logs")
+    parser.add_argument("--no-liveness", action="store_true", help="grant access on recognition alone")
     args = parser.parse_args()
+    config = replace(settings, liveness_enabled=False) if args.no_liveness else settings
 
     db = Database()
     with FacePipeline() as pipeline, open_camera() as cap:
         matcher = FaceMatcher.from_database(db, pipeline.model_name)
-        service = RecognitionService(pipeline, matcher, None if args.no_log else db)
+        service = RecognitionService(pipeline, matcher, None if args.no_log else db, config)
         print(f"{len(matcher)} registered users, threshold {matcher.threshold}")
         while True:
             frame = read_frame(cap)
@@ -43,7 +49,9 @@ def main() -> None:
             ms = (time.perf_counter() - start) * 1000
 
             out = draw_decisions(frame, decisions)
-            status = f"users: {len(matcher)} | threshold {settings.recognition_threshold} | faces: {len(decisions)} | {ms:.0f} ms"
+            liveness = config.liveness_mode if config.liveness_enabled else "off"
+            status = (f"users: {len(matcher)} | threshold {config.recognition_threshold} | liveness: {liveness}"
+                      f" | faces: {len(decisions)} | {ms:.0f} ms")
             cv2.putText(out, status, (10, out.shape[0] - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
             cv2.imshow(WINDOW, out)
 

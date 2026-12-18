@@ -18,7 +18,9 @@ from app.services.face_tracker import FaceTracker, Track, iou
 from app.services.recognition_service import RecognitionService
 from app.visualization import draw_decisions
 
-CONFIG = replace(settings, decision_frames=3, log_cooldown_s=60, track_max_missing_s=1.0, track_iou_threshold=0.3)
+# Liveness is tested separately (test_liveness.py); these fake faces have no landmarks.
+CONFIG = replace(settings, decision_frames=3, log_cooldown_s=60, track_max_missing_s=1.0, track_iou_threshold=0.3,
+                 liveness_enabled=False)
 ASHA = np.array([1, 0, 0], np.float32)
 STRANGER = np.array([0.38, 0.0, 0.925], np.float32)  # similarity ~0.38 to Asha: below 0.5
 

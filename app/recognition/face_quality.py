@@ -38,10 +38,11 @@ def brightness(aligned: np.ndarray) -> float:
 def yaw_ratio(landmarks) -> float:
     """Where the nose tip sits between the two eyes: 0.5 = looking straight at the camera,
     lower/higher = head turned to one side. A simple, explainable stand-in for full
-    3D head-pose estimation."""
-    (rx, _), (lx, _) = landmarks.eye_centers()
-    span = lx - rx
-    return 0.5 if abs(span) < 1e-6 else float((landmarks.point("nose_tip")[0] - rx) / span)
+    3D head-pose estimation. Measured along the eye line, so head TILT does not change
+    it (an earlier x-only version read a 20-degree tilt as a head turn: 0.46 -> 0.71)."""
+    from app.liveness.liveness_detector import head_yaw
+
+    return head_yaw(landmarks)
 
 
 @dataclass
