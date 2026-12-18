@@ -7,6 +7,7 @@ typed at registration can never inject HTML into the page.
 """
 from __future__ import annotations
 
+import zlib
 from html import escape
 
 import streamlit as st
@@ -59,7 +60,7 @@ h1 { font-weight: 800 !important; letter-spacing: -0.02em; padding-bottom: 0 !im
 .fa-sub { font-size: .78rem; color: var(--fa-muted); }
 .fa-bar { height: 5px; background: #ecebf5; border-radius: 4px; margin-top: .7rem; overflow: hidden; }
 .fa-bar > div { height: 100%; background: #0f6b5c; border-radius: 4px; }
-.fa-panel { background: #fff; border: 1px solid var(--fa-border); border-radius: 14px; overflow: hidden; margin-bottom: 1rem; }
+.fa-panel { background: #fff; border: 1px solid var(--fa-border); border-radius: 14px; overflow-x: auto; margin-bottom: 1rem; }
 .fa-panel-head { display: flex; justify-content: space-between; align-items: center; margin: .6rem 0 .5rem; }
 .fa-panel-head h3 { margin: 0; padding: 0; font-size: 1.2rem; font-weight: 700; }
 .fa-badge { background: #ecebf5; color: #3c3c55; font-size: .72rem; font-weight: 600; padding: .15rem .55rem; border-radius: 999px; }
@@ -76,8 +77,12 @@ table.fa-table td { padding: .7rem 1rem; border-bottom: 1px solid #f0eff7; color
 table.fa-table tr:last-child td { border-bottom: none; }
 table.fa-table .num { text-align: right; font-family: ui-monospace, Consolas, monospace; }
 table.fa-table th.num { font-family: inherit; }
-table.fa-table .mono { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; color: #3c3c55; }
+table.fa-table .mono { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; color: #3c3c55;
+                       white-space: nowrap; }
 table.fa-table .muted { color: #6f6fa0; }
+.fa-person { display: inline-flex; align-items: center; gap: .55rem; white-space: nowrap; }
+.fa-avatar { width: 28px; height: 28px; border-radius: 50%; color: #fff; font-size: .7rem; font-weight: 700;
+             display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; letter-spacing: .02em; }
 .fa-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .12rem .55rem; border-radius: 999px;
            font-size: .74rem; font-weight: 600; white-space: nowrap; }
 .fa-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -182,6 +187,23 @@ def panel_head(title: str, badge: str = "") -> None:
     html(f'<div class="fa-panel-head"><h3>{esc(title)}</h3>{badge_html}</div>')
 
 
+AVATAR_COLOURS = ("#1d3ec4", "#0f6b5c", "#8a3ffc", "#b4531f", "#a3216b", "#2b7a9e", "#5b6b12", "#6941c6")
+
+
+def avatar(name: str) -> str:
+    """A coloured circle with the person's initials: recognisable at a glance without storing
+    any face image. The colour is derived from the name, so it is the same on every page."""
+    if name == "Unknown Person":
+        initials, colour = "?", "#9a9ab0"
+    elif name == "(deleted user)":
+        initials, colour = "&ndash;", "#c4c4d4"
+    else:
+        words = name.split()
+        initials = esc("".join(w[0] for w in (words[:1] + words[1:][-1:])).upper())
+        colour = AVATAR_COLOURS[zlib.crc32(name.encode("utf-8")) % len(AVATAR_COLOURS)]
+    return f'<span class="fa-avatar" aria-hidden="true" style="background:{colour}">{initials}</span>'
+
+
 NUMERIC = {"Similarity"}
 MONO = {"Date", "Time", "Employee ID", "Registered"}
 PILLS = {"Status", "Result", "Access"}
@@ -204,7 +226,9 @@ def table(rows: list[dict], empty: str, name: str, foot: tuple[str, str] | None 
                 elif c in MONO:
                     cells.append(f'<td class="mono">{esc(v)}</td>')
                 elif c == "Name" and v in ("Unknown Person", "(deleted user)"):
-                    cells.append(f'<td class="muted">{esc(v)}</td>')
+                    cells.append(f'<td class="muted"><span class="fa-person">{avatar(v)}{esc(v)}</span></td>')
+                elif c == "Name" and v and v != "Checking...":
+                    cells.append(f'<td><span class="fa-person">{avatar(v)}{esc(v)}</span></td>')
                 else:
                     cells.append(f"<td>{esc(v) if v not in ('', None) else '&mdash;'}</td>")
             body.append(f"<tr>{''.join(cells)}</tr>")

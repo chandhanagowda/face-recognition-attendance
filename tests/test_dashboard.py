@@ -82,7 +82,8 @@ def table(at: AppTest, name: str) -> list[dict]:
     if not match:
         assert f'data-table="{name}"' in markup, f"no table {name!r}"
         return []
-    text = lambda cell: unescape(re.sub(r"<[^>]+>", "", cell)).strip()  # noqa: E731
+    no_avatar = lambda cell: re.sub(r'<span class="fa-avatar".*?</span>', "", cell)  # noqa: E731
+    text = lambda cell: unescape(re.sub(r"<[^>]+>", "", no_avatar(cell))).strip()  # noqa: E731
     head = [text(h) for h in re.findall(r"<th[^>]*>(.*?)</th>", match.group(1), re.S)]
     rows = re.findall(r"<tr>(.*?)</tr>", match.group(1).split("</thead>")[1], re.S)
     return [dict(zip(head, (text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)))) for r in rows]
@@ -265,3 +266,23 @@ def test_names_cannot_inject_html(db):
     html = page_html(at)
     assert "<img src=x" not in html and "&lt;img src=x" in html
     assert table(at, "users")[0]["Name"] == '<img src=x onerror="alert(1)">'
+
+
+def test_avatars_show_initials_without_any_image():
+    from app.dashboard.ui import avatar
+
+    initials = lambda name: re.sub(r"<[^>]+>", "", avatar(name))  # noqa: E731
+    assert initials("Daniel Brooks") == "DB"
+    assert initials("Maria de la Cruz") == "MC"          # first and last name
+    assert initials("Asha") == "A"
+    assert initials("élise martin") == "ÉM"
+    assert initials("Unknown Person") == "?"
+    assert initials("<b>x y") == "&lt;Y"                  # escaped like every other value
+    assert avatar("Kenji Sato") == avatar("Kenji Sato")   # same colour on every page
+    assert "<img" not in avatar("Kenji Sato")
+
+
+def test_tables_show_avatars_next_to_names(filled):
+    at = open_page("Attendance")
+    assert re.search(r'<span class="fa-avatar"[^>]*>A</span>Asha', page_html(at))
+    assert table(at, "today")[0]["Name"] == "Asha"

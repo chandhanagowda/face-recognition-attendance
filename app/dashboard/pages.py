@@ -95,7 +95,8 @@ def dashboard_page() -> None:
                  foot=("Not yet marked", ", ".join(stats.absent)) if stats.absent else None)
     with right:
         ui.panel_head("Recent recognitions", f"{len(recent)} events")
-        ui.table([{k: r[k] for k in ("Time", "Result", "Name", "Similarity")} for r in recent],
+        ui.table([{"Time": r["Time"][:5] + r["Time"][8:],          # 11:12:01 AM -> 11:12 AM (fits the panel)
+                   **{k: r[k] for k in ("Result", "Name", "Similarity")}} for r in recent],
                  "No recognitions logged today.", "recent")
 
 
