@@ -107,6 +107,21 @@ class Settings:
     # (not a measured value): with distinct registered people this case should be rare.
     recognition_ambiguity_margin: float = _env_float("RECOGNITION_AMBIGUITY_MARGIN", 0.05)
 
+    # --- Decisions over time and unknown-person handling (Phase 8) ---
+    # A face is followed across frames by how much its box overlaps the previous one
+    # (IoU, intersection over union). Webcam faces move only a little between frames at
+    # ~15 fps, so 0.3 overlap reliably means "the same face".
+    track_iou_threshold: float = _env_float("TRACK_IOU_THRESHOLD", 0.3)
+    # A track is forgotten when its face has not been seen for this long.
+    track_max_missing_s: float = _env_float("TRACK_MAX_MISSING_S", 1.0)
+    # Decide Known/Unknown only when this many consecutive frames agree (~0.2 s at 15 fps).
+    # One bad frame then cannot flip a decision. (Frames of one person are correlated, so
+    # this mostly removes flicker; it does not multiply the false-accept rate down.)
+    decision_frames: int = _env_int("DECISION_FRAMES", 3)
+    # Write at most one recognition-log row per tracked face per this many seconds, so a
+    # person standing in view does not create a row every frame.
+    log_cooldown_s: float = _env_float("LOG_COOLDOWN_S", 60)
+
     # --- Registration (Phase 6) ---
     # Several samples cover small changes in pose and expression; 5 takes ~3 seconds.
     registration_samples: int = _env_int("REGISTRATION_SAMPLES", 5)

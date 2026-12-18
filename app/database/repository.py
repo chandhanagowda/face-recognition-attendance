@@ -7,7 +7,7 @@ import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.database.models import FaceSample, User, encode_embedding
+from app.database.models import FaceSample, RecognitionLog, User, encode_embedding
 
 
 @dataclass(frozen=True)
@@ -81,3 +81,26 @@ def load_faces(session: Session, model_name: str) -> list[StoredFace]:
             user.embedding_vector[None, :]
         faces.append(StoredFace(user.id, user.name, user.employee_id, user.embedding_vector, samples))
     return faces
+
+
+def add_recognition_log(
+    session: Session, *, user_id: int | None, timestamp, similarity: float, result: str, reason: str = ""
+) -> RecognitionLog:
+    if result not in ("known", "unknown"):
+        raise ValueError("result must be 'known' or 'unknown'")
+    if (result == "known") != (user_id is not None):
+        raise ValueError("A known result needs a user_id; an unknown result must not have one")
+    log = RecognitionLog(user_id=user_id, timestamp=timestamp, similarity_score=float(similarity),
+                         result=result, reason=reason)
+    session.add(log)
+    session.flush()
+    return log
+
+
+def list_recognition_logs(session: Session, result: str | None = None, limit: int = 100) -> list[RecognitionLog]:
+    """Newest first; optionally only 'known' or 'unknown'."""
+    query = select(RecognitionLog)
+    if result:
+        query = query.where(RecognitionLog.result == result)
+    query = query.order_by(RecognitionLog.timestamp.desc(), RecognitionLog.id.desc()).limit(limit)
+    return list(session.scalars(query))

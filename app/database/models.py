@@ -90,3 +90,26 @@ class FaceSample(Base):
 
     def vector(self, dim: int) -> np.ndarray:
         return decode_embedding(self.embedding, dim)
+
+
+class RecognitionLog(Base):
+    """One recognition decision (known or unknown), for the dashboard and audits.
+
+    Deliberately minimal: no face image and no embedding. For an unknown person only
+    the time, the best similarity score and the reason are kept, which is enough to
+    see "someone unregistered was at the camera at 09:42" without collecting their
+    biometric data.
+    """
+
+    __tablename__ = "recognition_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # NULL for unknown people; SET NULL keeps the log if the user is later deleted
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)  # when the face was seen
+    similarity_score: Mapped[float] = mapped_column(Float)
+    result: Mapped[str] = mapped_column(String(20))   # "known" or "unknown"
+    reason: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)  # when the row was written
+
+    user: Mapped[User | None] = relationship()
